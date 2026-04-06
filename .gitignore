@@ -1,0 +1,73 @@
+# ── Environment / Secrets ──────────────────────────────────────────────────
+# .env contains real SmartIQ URLs, workflow IDs, and credential fields.
+# NEVER commit this. Use .env.example as the template.
+.env
+.env.local
+.env.*.local
+.env.development
+.env.staging
+.env.production
+.env.ci
+
+# Credentials or key files that might end up here accidentally
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+auth.json
+
+# Playwright auth state (stores session cookies / tokens)
+.auth/
+auth-state*.json
+storageState*.json
+
+# ── Playwright Output ──────────────────────────────────────────────────────
+# Generated at runtime — large, binary, not useful in source control
+test-results/
+playwright-report/
+blob-report/
+
+# ── Node / npm ─────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.yarn-integrity
+
+# ── TypeScript Build Output ────────────────────────────────────────────────
+dist/
+build/
+*.js.map
+*.d.ts.map
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── OS Files ──────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── IDE / Editor ──────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# ── Misc ──────────────────────────────────────────────────────────────────
+.cache/
+.tmp/
+tmp/

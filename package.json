@@ -1,0 +1,36 @@
+{
+  "name": "project-subdoc-automation",
+  "version": "1.0.0",
+  "description": "QA Automation for GBX Investor Relations SmartIQ Subscription Document Form",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:individual": "npx playwright test tests/individual/",
+    "test:entity": "npx playwright test tests/entity/",
+    "test:shared": "npx playwright test tests/shared/",
+    "test:generated": "npx playwright test tests/generated/",
+    "test:smoke": "npx playwright test --grep @smoke",
+    "test:regression": "npx playwright test --grep @regression",
+    "test:conditional": "npx playwright test --grep @conditional",
+    "test:e2e": "npx playwright test --grep @e2e",
+    "test:unit": "npx playwright test --grep @unit",
+    "test:unit:phone": "npx playwright test --grep @fieldtype-phone",
+    "test:unit:ssn": "npx playwright test --grep @fieldtype-ssn",
+    "test:unit:ein": "npx playwright test --grep @fieldtype-ein",
+    "test:unit:currency": "npx playwright test --grep @fieldtype-currency",
+    "test:unit:date": "npx playwright test --grep @fieldtype-date",
+    "test:headed": "npx playwright test --headed",
+    "test:debug": "npx playwright test --debug",
+    "report": "npx playwright show-report",
+    "report:open": "npx playwright show-report playwright-report",
+    "codegen": "npx playwright codegen"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.45.0",
+    "dotenv": "^16.4.0",
+    "imapflow": "^1.0.160"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.5.0"
+  }
+}
