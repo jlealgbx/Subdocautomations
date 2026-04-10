@@ -22,9 +22,9 @@ export class BasePage {
 
     // SmartIQ renders duplicate Next/Back buttons (top and bottom).
     // We target the first visible one.
-    this.nextButton = page.locator('button[type="submit"]:has-text("Next")').first();
-    this.backButton = page.locator('button:has-text("Back")').first();
-    this.saveButton = page.locator('button:has-text("Save")').first();
+    this.nextButton = page.getByRole('button', { name: 'Next' }).first();
+    this.backButton = page.getByRole('button', { name: 'Back' }).first();
+    this.saveButton = page.getByRole('button', { name: 'Save' }).first();
     this.sidebar = page.locator('.wizard-sidebar, .navigation-list, nav').first();
   }
 
@@ -59,9 +59,7 @@ export class BasePage {
 
   /** Verify the current page title matches expected */
   async verifyPageTitle(expectedTitle: string): Promise<void> {
-    // SmartIQ page titles appear in h1 or the main content heading
-    const heading = this.page.locator('h1, h2, .page-heading').first();
-    await expect(heading).toContainText(expectedTitle);
+    await expect(this.page.getByRole('heading', { level: 2 }).first()).toContainText(expectedTitle);
   }
 
   /** Get all visible sidebar navigation items */

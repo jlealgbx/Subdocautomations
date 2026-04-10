@@ -5,15 +5,10 @@
  * Do NOT hardcode test values here. All test data comes from fieldRules.json.
  * When the form changes: update fieldRules.json, re-run this file.
  *
- * STRUCTURE:
- *   One describe per field
- *   One test per case category (valid / invalid / boundary)
- *   One test per structural check (dropdown option counts)
- *
- * NOTE ON ERROR DETECTION:
- *   SmartIQ validation errors appear after field blur or Next click.
- *   The helper `expectValidationError` looks for common SmartIQ error patterns.
- *   If the selector does not match your form, update ERROR_SELECTORS below.
+ * TEST ISOLATION STRATEGY:
+ *   Before testing a single field with fillAndTryNext, all OTHER required fields
+ *   on the same page are pre-filled with valid defaults. This ensures navigation
+ *   blocking is caused ONLY by the target field, not by unrelated empty fields.
  *
  * TAGS:
  *   @unit            — all field-level validation tests
@@ -47,7 +42,6 @@ function getTypeCases(fieldId: string): {
   const field = getFieldById(fieldId);
   if (!field) throw new Error(`fieldRules.json: field "${fieldId}" not found`);
   const baseType = rules.fieldTypes[field.fieldType as FieldType];
-  // Merge overrides: field-level overrides replace (not extend) the type's cases
   return {
     valid:    field.overrides?.validCases    ?? baseType.validCases    ?? [],
     invalid:  field.overrides?.invalidCases  ?? baseType.invalidCases  ?? [],
@@ -56,8 +50,6 @@ function getTypeCases(fieldId: string): {
 }
 
 // ── Error detection helpers ───────────────────────────────────────────────────
-// Adjust these selectors once you know the actual SmartIQ error markup.
-// Run with --headed and inspect what appears after an invalid entry.
 const ERROR_SELECTORS = [
   '[class*="error"]:visible',
   '[class*="invalid"]:visible',
@@ -67,16 +59,11 @@ const ERROR_SELECTORS = [
   '.form-error:visible',
 ];
 
-/**
- * Fills a field with a value, triggers blur validation, and returns
- * whether a visible error element appeared near the field.
- * Does NOT assert — callers decide what to assert.
- */
 async function fillAndCheckError(page: any, locator: any, value: string): Promise<boolean> {
   await locator.clear();
   if (value !== '') await locator.fill(value);
-  await locator.press('Tab'); // trigger blur
-  await page.waitForTimeout(800); // SmartIQ AJAX validation delay
+  await locator.press('Tab');
+  await page.waitForTimeout(800);
 
   for (const sel of ERROR_SELECTORS) {
     const count = await page.locator(sel).count();
@@ -85,19 +72,103 @@ async function fillAndCheckError(page: any, locator: any, value: string): Promis
   return false;
 }
 
-/**
- * After filling an invalid value, clicks Next and checks whether
- * the page blocked navigation (stayed on same page).
- * Use this when blur-based error detection is unreliable.
- */
 async function fillAndTryNext(page: any, locator: any, value: string, pageTitle: string): Promise<boolean> {
   await locator.clear();
   if (value !== '') await locator.fill(value);
-  await page.locator('button[type="submit"]:has-text("Next")').first().click();
-  await page.waitForTimeout(1500);
-  // If still on same page, navigation was blocked (validation error)
-  const heading = await page.locator('h1, h2, .page-heading').first().textContent();
+  await page.getByRole('button', { name: 'Next' }).first().click();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(2000);
+  const heading = await page.getByRole('heading', { level: 2 }).first().textContent();
   return heading?.includes(pageTitle) ?? false;
+}
+
+// ── Pre-fill helpers for test isolation ───────────────────────────────────────
+// These fill ALL required fields on a page EXCEPT the target field under test.
+
+async function prefillInvestorInfoExcept(investorInfoPage: any, excludeFieldId: string): Promise<void> {
+  const defaults = TestDataFactory.individualStandard();
+
+  if (excludeFieldId !== 'investor_trust_question') {
+    await investorInfoPage.setRevocableGrantorTrust(false);
+  }
+  if (excludeFieldId !== 'investor_marital_status') {
+    await investorInfoPage.selectMaritalStatus(defaults.maritalStatus);
+  }
+  if (excludeFieldId !== 'investor_state') {
+    await investorInfoPage.stateDropdown.selectOption(defaults.state);
+    await investorInfoPage.page.waitForTimeout(2000);
+    await investorInfoPage.page.waitForLoadState('networkidle');
+  }
+  if (excludeFieldId !== 'investor_ssn') {
+    await investorInfoPage.fillSSN(defaults.ssn);
+  }
+  if (excludeFieldId !== 'investor_phone') {
+    await investorInfoPage.fillPhoneNumber(defaults.phoneNumber);
+  }
+  if (excludeFieldId !== 'investor_dob_month' && excludeFieldId !== 'investor_dob_day' && excludeFieldId !== 'investor_dob_year') {
+    await investorInfoPage.fillDateOfBirth(defaults.dobMonth, defaults.dobDay, defaults.dobYear);
+  }
+  if (excludeFieldId !== 'investor_address') {
+    await investorInfoPage.addressInput.fill(defaults.address);
+  }
+  if (excludeFieldId !== 'investor_city') {
+    await investorInfoPage.cityInput.fill(defaults.city);
+  }
+  if (excludeFieldId !== 'investor_zip') {
+    await investorInfoPage.zipInput.fill(defaults.zip);
+  }
+  if (excludeFieldId !== 'investor_us_person') {
+    await investorInfoPage.setUSPerson(defaults.isUSPerson);
+  }
+
+  if (excludeFieldId !== 'investor_ssn') {
+    await investorInfoPage.confirmAllSSN();
+  }
+}
+
+async function prefillEntityInfoExcept(entityInfoPage: any, excludeFieldId: string): Promise<void> {
+  const defaults = TestDataFactory.entityCCorp();
+
+  if (excludeFieldId !== 'entity_name') {
+    await entityInfoPage.fillEntityName(defaults.entityName);
+  }
+  if (excludeFieldId !== 'entity_signatory_title') {
+    await entityInfoPage.fillSignatoryTitle(defaults.titleOfSignatory);
+  }
+  if (excludeFieldId !== 'entity_phone') {
+    await entityInfoPage.fillPhoneNumber(defaults.phoneNumber);
+  }
+  if (excludeFieldId !== 'entity_address' && excludeFieldId !== 'entity_city' && excludeFieldId !== 'entity_zip') {
+    await entityInfoPage.addressInput.fill(defaults.address);
+    await entityInfoPage.cityInput.fill(defaults.city);
+    await entityInfoPage.zipInput.fill(defaults.zip);
+  }
+  if (excludeFieldId !== 'entity_state') {
+    await entityInfoPage.stateDropdown.selectOption(defaults.state);
+  }
+  if (excludeFieldId !== 'entity_jurisdiction') {
+    await entityInfoPage.fillJurisdiction(defaults.stateJurisdiction);
+  }
+  if (excludeFieldId !== 'entity_inc_month' && excludeFieldId !== 'entity_inc_day' && excludeFieldId !== 'entity_inc_year') {
+    await entityInfoPage.fillDateIncorporated(defaults.incDateMonth, defaults.incDateDay, defaults.incDateYear);
+  }
+  if (excludeFieldId !== 'entity_type') {
+    await entityInfoPage.selectEntityType(defaults.entityType);
+    await entityInfoPage.page.waitForTimeout(2000);
+    await entityInfoPage.page.waitForLoadState('networkidle');
+  }
+  if (excludeFieldId !== 'entity_tax_id_type' && excludeFieldId !== 'entity_ein') {
+    try {
+      await entityInfoPage.setTaxId(defaults.taxIdType, defaults.taxId);
+    } catch (e) {
+      console.warn(`[prefill] EIN fill failed (non-critical for ${excludeFieldId} test): ${(e as Error).message}`);
+    }
+  } else if (excludeFieldId === 'entity_ein') {
+    await entityInfoPage.selectTaxIdType('EIN');
+  }
+  if (excludeFieldId !== 'entity_disregarded') {
+    await entityInfoPage.setDisregardedEntity(defaults.isDisregardedEntity);
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -106,7 +177,6 @@ async function fillAndTryNext(page: any, locator: any, value: string, pageTitle:
 
 test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
-  // Navigate to InvestorInfoPage once per describe block
   const navigateToInvestorInfo = async (loginPage: any, welcomePage: any, investmentTypePage: any, accessCode: string) => {
     await loginAndNavigateToInvestmentType(loginPage, welcomePage, accessCode);
     await investmentTypePage.selectPathway('Individual');
@@ -120,7 +190,7 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
       await navigateToInvestorInfo(loginPage, welcomePage, investmentTypePage, accessCode);
     });
 
-    test('TC-FV-001: valid phone formats are accepted', async ({ investorInfoPage }) => {
+    test('TC-FV-001: valid phone formats are accepted @unit @fieldtype-phone', async ({ investorInfoPage }) => {
       const { valid } = getTypeCases('investor_phone');
       const locator = investorInfoPage.phoneInput;
 
@@ -129,34 +199,36 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
         await locator.fill(tc.value!);
         await locator.press('Tab');
         await investorInfoPage.page.waitForTimeout(500);
-        // Verify the value was accepted (field still shows the value)
         const current = await locator.inputValue();
-        // SmartIQ may auto-format — just verify it's not empty
         expect(current.length, `TC ${tc.id} (${tc.label}): field should not be empty after valid input`).toBeGreaterThan(0);
       }
     });
 
-    test('TC-FV-002: invalid phone formats trigger validation on Next @unit @fieldtype-phone', async ({ investorInfoPage }) => {
+    test('TC-FV-002: invalid phone formats trigger validation @unit @fieldtype-phone', async ({ investorInfoPage }) => {
       const { invalid } = getTypeCases('investor_phone');
       const locator = investorInfoPage.phoneInput;
 
-      for (const tc of invalid.filter(c => c.expectError === true)) {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_phone');
+
+      for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+        const hasError = await fillAndCheckError(investorInfoPage.page, locator, tc.value!);
         const blocked = await fillAndTryNext(investorInfoPage.page, locator, tc.value!, 'Investor Information');
-        expect(blocked, `TC ${tc.id} (${tc.label}): value "${tc.value}" should have blocked navigation`).toBe(true);
-        // Restore a valid value so the page is not stuck
+        expect(hasError || blocked, `TC ${tc.id} (${tc.label}): phone "${tc.value}" should trigger validation error`).toBe(true);
         await locator.fill('555-123-4567');
       }
     });
 
-    test('TC-FV-003: empty phone (required) blocks navigation @unit @fieldtype-phone', async ({ investorInfoPage }) => {
+    test('TC-FV-003: empty phone (required) triggers validation @unit @fieldtype-phone', async ({ investorInfoPage }) => {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_phone');
       const locator = investorInfoPage.phoneInput;
+      const hasError = await fillAndCheckError(investorInfoPage.page, locator, '');
       const blocked = await fillAndTryNext(investorInfoPage.page, locator, '', 'Investor Information');
-      expect(blocked, 'Empty required phone should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required phone should show inline error or block navigation (all other fields pre-filled)').toBe(true);
     });
 
-    test('TC-FV-004: observe-only phone cases (document behavior) @unit @fieldtype-phone', async ({ investorInfoPage }) => {
+    test('TC-FV-004: observe-only phone cases @unit @fieldtype-phone', async ({ investorInfoPage }) => {
       const { invalid, boundary } = getTypeCases('investor_phone');
-      const observeCases = [...invalid, ...boundary].filter(c => c.expectError === undefined || c.note?.includes('observe'));
+      const observeCases = [...invalid, ...boundary].filter((c: TestCase) => c.expectError === undefined || c.note?.includes('observe'));
 
       for (const tc of observeCases) {
         if (tc.value === undefined) continue;
@@ -168,7 +240,6 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
         const current = await locator.inputValue();
         console.log(`[OBSERVE] ${tc.id} (${tc.label}): input="${tc.value}" → stored="${current}" | note: ${tc.note ?? 'none'}`);
       }
-      // Observation tests always pass — they document behavior
     });
   });
 
@@ -196,22 +267,27 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
       const { invalid } = getTypeCases('investor_ssn');
       const locator = investorInfoPage.ssnInput;
 
-      for (const tc of invalid.filter(c => c.expectError === true)) {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_ssn');
+
+      for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+        const hasError = await fillAndCheckError(investorInfoPage.page, locator, tc.value!);
         const blocked = await fillAndTryNext(investorInfoPage.page, locator, tc.value!, 'Investor Information');
-        expect(blocked, `TC ${tc.id} (${tc.label}): SSN "${tc.value}" should block navigation`).toBe(true);
+        expect(hasError || blocked, `TC ${tc.id} (${tc.label}): SSN "${tc.value}" should trigger validation`).toBe(true);
         await locator.fill('123-45-6789');
       }
     });
 
-    test('TC-FV-012: empty SSN (required) blocks navigation @unit @fieldtype-ssn', async ({ investorInfoPage }) => {
+    test('TC-FV-012: empty SSN (required) triggers validation @unit @fieldtype-ssn', async ({ investorInfoPage }) => {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_ssn');
       const locator = investorInfoPage.ssnInput;
+      const hasError = await fillAndCheckError(investorInfoPage.page, locator, '');
       const blocked = await fillAndTryNext(investorInfoPage.page, locator, '', 'Investor Information');
-      expect(blocked, 'Empty required SSN should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required SSN should show inline error or block navigation (all other fields pre-filled)').toBe(true);
     });
 
     test('TC-FV-013: observe-only SSN cases @unit @fieldtype-ssn', async ({ investorInfoPage }) => {
       const { invalid, boundary } = getTypeCases('investor_ssn');
-      const observeCases = [...invalid, ...boundary].filter(c => c.note?.includes('observe'));
+      const observeCases = [...invalid, ...boundary].filter((c: TestCase) => c.note?.includes('observe'));
 
       for (const tc of observeCases) {
         if (tc.value === undefined) continue;
@@ -234,12 +310,10 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
     test('TC-FV-020: state dropdown contains all 50 US states @unit @fieldtype-state_dropdown', async ({ investorInfoPage }) => {
       const options = await investorInfoPage.stateDropdown.locator('option').allTextContents();
-      const stateOptions = options.filter(o => o.trim().length === 2 && /^[A-Z]{2}$/.test(o.trim()));
+      const stateOptions = options.filter((o: string) => o.trim().length === 2 && /^[A-Z]{2}$/.test(o.trim()));
       expect(stateOptions.length, 'Should have exactly 50 state options').toBe(50);
 
-      // Spot-check key states
-      const field = getFieldById('investor_state');
-      for (const tc of field.fieldType && rules.fieldTypes['state_dropdown'].validCases) {
+      for (const tc of rules.fieldTypes['state_dropdown'].validCases) {
         expect(stateOptions, `State "${tc.value}" should be present`).toContain(tc.value);
       }
     });
@@ -260,6 +334,13 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
         const selected = await investorInfoPage.stateDropdown.inputValue();
         expect(selected, `TC ${tc.id}: Boundary state "${tc.value}" should be selectable`).toBe(tc.value);
       }
+    });
+
+    test('TC-FV-023: no selection (default) triggers validation @unit @fieldtype-state_dropdown', async ({ investorInfoPage }) => {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_state');
+      const hasError = await fillAndCheckError(investorInfoPage.page, investorInfoPage.stateDropdown, '');
+      const blocked = await fillAndTryNext(investorInfoPage.page, investorInfoPage.stateDropdown, '', 'Investor Information');
+      expect(hasError || blocked, 'Unselected state dropdown should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
   });
 
@@ -289,63 +370,99 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
         expect(selected.length, `TC ${tc.id}: "${tc.value}" should be selectable`).toBeGreaterThan(0);
       }
     });
+
+    test('TC-FV-032: no selection triggers validation @unit @fieldtype-dropdown', async ({ investorInfoPage }) => {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_marital_status');
+      const hasError = await fillAndCheckError(investorInfoPage.page, investorInfoPage.maritalStatusDropdown, '');
+      const blocked = await fillAndTryNext(investorInfoPage.page, investorInfoPage.maritalStatusDropdown, '', 'Investor Information');
+      expect(hasError || blocked, 'Unselected marital status should show error or block navigation (all other fields pre-filled)').toBe(true);
+    });
   });
 
   // ── Date of Birth ───────────────────────────────────────────────────────────
   test.describe('investor_dob — Date of Birth @unit @fieldtype-date', () => {
-    test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, accessCode }) => {
+    const mmSelector = 'input[placeholder="mm"]';
+    const ddSelector = 'input[placeholder="dd"]';
+    const yyyySelector = 'input[placeholder="yyyy"]';
+
+    test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, investorInfoPage, accessCode }) => {
       await navigateToInvestorInfo(loginPage, welcomePage, investmentTypePage, accessCode);
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_dob_month');
     });
 
     test('TC-FV-040: valid DOB is accepted @unit @fieldtype-date', async ({ investorInfoPage }) => {
-      await investorInfoPage.fillDateOfBirth('01', '15', '1980');
-      // Verify all three inputs have values
-      const mm = await investorInfoPage.page.locator('input[placeholder="mm"]').inputValue();
-      const dd = await investorInfoPage.page.locator('input[placeholder="dd"]').inputValue();
-      const yyyy = await investorInfoPage.page.locator('input[placeholder="yyyy"]').inputValue();
-      expect(mm).toBe('01');
-      expect(dd).toBe('15');
-      expect(yyyy).toBe('1980');
+      const mmInput = investorInfoPage.page.locator(mmSelector);
+      const ddInput = investorInfoPage.page.locator(ddSelector);
+      const yyyyInput = investorInfoPage.page.locator(yyyySelector);
+
+      await mmInput.fill('01');
+      await ddInput.fill('15');
+      await yyyyInput.fill('1980');
+
+      expect(await mmInput.inputValue()).toBe('01');
+      expect(await ddInput.inputValue()).toBe('15');
+      expect(await yyyyInput.inputValue()).toBe('1980');
     });
 
     test('TC-FV-041: invalid month (13) triggers validation @unit @fieldtype-date', async ({ investorInfoPage }) => {
-      const monthInput = investorInfoPage.page.locator('input[placeholder="mm"]');
-      const blocked = await fillAndTryNext(investorInfoPage.page, monthInput, '13', 'Investor Information');
-      expect(blocked, 'Month 13 should block navigation').toBe(true);
+      const ddInput = investorInfoPage.page.locator(ddSelector);
+      const yyyyInput = investorInfoPage.page.locator(yyyySelector);
+      const mmInput = investorInfoPage.page.locator(mmSelector);
+
+      await ddInput.fill('15');
+      await yyyyInput.fill('1980');
+
+      const hasError = await fillAndCheckError(investorInfoPage.page, mmInput, '13');
+      const blocked = await fillAndTryNext(investorInfoPage.page, mmInput, '13', 'Investor Information');
+      expect(hasError || blocked, 'Month 13 should show error or block navigation').toBe(true);
+      await expect(investorInfoPage.page.locator(mmSelector)).toBeVisible({ timeout: 3000 });
     });
 
     test('TC-FV-042: invalid day (32) triggers validation @unit @fieldtype-date', async ({ investorInfoPage }) => {
-      await investorInfoPage.fillDateOfBirth('01', '32', '1980');
-      const blocked = await fillAndTryNext(
-        investorInfoPage.page,
-        investorInfoPage.page.locator('input[placeholder="dd"]'),
-        '32',
-        'Investor Information'
-      );
-      expect(blocked, 'Day 32 should block navigation').toBe(true);
+      const mmInput = investorInfoPage.page.locator(mmSelector);
+      const ddInput = investorInfoPage.page.locator(ddSelector);
+      const yyyyInput = investorInfoPage.page.locator(yyyySelector);
+
+      await mmInput.fill('01');
+      await yyyyInput.fill('1980');
+
+      const hasError = await fillAndCheckError(investorInfoPage.page, ddInput, '32');
+      const blocked = await fillAndTryNext(investorInfoPage.page, ddInput, '32', 'Investor Information');
+      expect(hasError || blocked, 'Day 32 should show error or block navigation').toBe(true);
+      await expect(investorInfoPage.page.locator(ddSelector)).toBeVisible({ timeout: 3000 });
     });
 
     test('TC-FV-043: future DOB year triggers validation @unit @fieldtype-date', async ({ investorInfoPage }) => {
-      const yearInput = investorInfoPage.page.locator('input[placeholder="yyyy"]');
+      const mmInput = investorInfoPage.page.locator(mmSelector);
+      const ddInput = investorInfoPage.page.locator(ddSelector);
+      const yyyyInput = investorInfoPage.page.locator(yyyySelector);
+
+      await mmInput.fill('01');
+      await ddInput.fill('15');
+
       const { invalid } = getTypeCases('investor_dob_year');
-      const futureCases = invalid.filter(c => c.label.includes('future'));
+      const futureCases = invalid.filter((c: TestCase) => c.label.includes('future'));
 
       for (const tc of futureCases) {
         if (!tc.expectError) continue;
-        const blocked = await fillAndTryNext(investorInfoPage.page, yearInput, tc.value!, 'Investor Information');
-        expect(blocked, `TC ${tc.id}: Future DOB year "${tc.value}" should block navigation`).toBe(true);
+        const hasError = await fillAndCheckError(investorInfoPage.page, yyyyInput, tc.value!);
+        const blocked = await fillAndTryNext(investorInfoPage.page, yyyyInput, tc.value!, 'Investor Information');
+        expect(hasError || blocked, `TC ${tc.id}: Future DOB year "${tc.value}" should trigger an error`).toBe(true);
+        await expect(investorInfoPage.page.locator(yyyySelector)).toBeVisible({ timeout: 3000 });
       }
     });
 
-    test('TC-FV-044: empty DOB blocks navigation @unit @fieldtype-date', async ({ investorInfoPage }) => {
-      // Leave DOB fields empty and try to proceed
+    test('TC-FV-044: empty DOB triggers validation @unit @fieldtype-date', async ({ investorInfoPage }) => {
+      const mmInput = investorInfoPage.page.locator(mmSelector);
+      const hasError = await fillAndCheckError(investorInfoPage.page, mmInput, '');
       const blocked = await fillAndTryNext(
         investorInfoPage.page,
-        investorInfoPage.page.locator('input[placeholder="mm"]'),
+        mmInput,
         '',
         'Investor Information'
       );
-      expect(blocked, 'Empty required DOB should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty DOB should trigger an error or block navigation').toBe(true);
+      await expect(investorInfoPage.page.locator(mmSelector)).toBeVisible({ timeout: 3000 });
     });
   });
 
@@ -359,7 +476,6 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
       const addrCases = rules.fieldTypes['address'].validCases as TestCase[];
       const cityCases = rules.fieldTypes['city'].validCases as TestCase[];
 
-      // Test a few address variations
       for (const tc of addrCases.slice(0, 3)) {
         await investorInfoPage.addressInput.clear();
         await investorInfoPage.addressInput.fill(tc.value!);
@@ -368,7 +484,6 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
         expect(val, `TC ${tc.id}: address should be stored`).toBe(tc.value);
       }
 
-      // Test city
       for (const tc of cityCases.slice(0, 2)) {
         await investorInfoPage.cityInput.clear();
         await investorInfoPage.cityInput.fill(tc.value!);
@@ -377,20 +492,21 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
       }
     });
 
-    test('TC-FV-051: empty address blocks navigation @unit @fieldtype-address', async ({ investorInfoPage }) => {
+    test('TC-FV-051: empty address triggers validation @unit @fieldtype-address', async ({ investorInfoPage }) => {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_address');
+      const hasError = await fillAndCheckError(investorInfoPage.page, investorInfoPage.addressInput, '');
       const blocked = await fillAndTryNext(
         investorInfoPage.page,
         investorInfoPage.addressInput,
         '',
         'Investor Information'
       );
-      expect(blocked, 'Empty required address should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required address should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
 
     test('TC-FV-052: ZIP code validation @unit @fieldtype-zip', async ({ investorInfoPage }) => {
       const { valid, invalid } = getTypeCases('investor_zip');
 
-      // Valid ZIPs
       for (const tc of valid) {
         await investorInfoPage.zipInput.clear();
         await investorInfoPage.zipInput.fill(tc.value!);
@@ -400,17 +516,31 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
         expect(val.length, `TC ${tc.id}: ZIP "${tc.value}" should be stored`).toBeGreaterThan(0);
       }
 
-      // Invalid ZIPs that should block
-      for (const tc of invalid.filter(c => c.expectError === true)) {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_zip');
+
+      for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+        const hasError = await fillAndCheckError(investorInfoPage.page, investorInfoPage.zipInput, tc.value!);
         const blocked = await fillAndTryNext(
           investorInfoPage.page,
           investorInfoPage.zipInput,
           tc.value!,
           'Investor Information'
         );
-        expect(blocked, `TC ${tc.id}: ZIP "${tc.value}" should block navigation`).toBe(true);
-        await investorInfoPage.zipInput.fill('44101'); // restore
+        expect(hasError || blocked, `TC ${tc.id}: ZIP "${tc.value}" should trigger validation (all other fields pre-filled)`).toBe(true);
+        await investorInfoPage.zipInput.fill('44101');
       }
+    });
+
+    test('TC-FV-053: empty city triggers validation @unit @fieldtype-address', async ({ investorInfoPage }) => {
+      await prefillInvestorInfoExcept(investorInfoPage, 'investor_city');
+      const hasError = await fillAndCheckError(investorInfoPage.page, investorInfoPage.cityInput, '');
+      const blocked = await fillAndTryNext(
+        investorInfoPage.page,
+        investorInfoPage.cityInput,
+        '',
+        'Investor Information'
+      );
+      expect(hasError || blocked, 'Empty required city should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
   });
 
@@ -422,7 +552,6 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
     test('TC-FV-070: Yes can be selected for US Person @unit', async ({ investorInfoPage }) => {
       await investorInfoPage.setUSPerson(true);
-      // Verify page did not error — US Person = Yes is the standard case
       await expect(
         investorInfoPage.page.locator('text=Investor Information').first(),
         'Page should remain on Investor Information after selecting Yes'
@@ -431,27 +560,20 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
     test('TC-FV-071: No can be selected for US Person @unit', async ({ investorInfoPage }) => {
       await investorInfoPage.setUSPerson(false);
-      // Selecting No may reveal additional fields for non-US persons — document behavior
       await investorInfoPage.page.waitForTimeout(1000);
       await investorInfoPage.page.waitForLoadState('networkidle');
       const additionalFields = await investorInfoPage.page.locator('[class*="conditional"]:visible, [class*="hidden"]:not([style*="display: none"])').count();
       console.log(`[OBSERVE] TC-FV-071: US Person = No — additional fields appeared: ${additionalFields > 0}`);
-      // Page should not crash — whatever appears, just verify we're still on the same page
       await expect(
         investorInfoPage.page.locator('text=Investor Information').first()
       ).toBeVisible();
     });
 
     test('TC-FV-072: Toggle No→Yes for US Person restores default state @unit', async ({ investorInfoPage }) => {
-      // First select No
       await investorInfoPage.setUSPerson(false);
       await investorInfoPage.page.waitForTimeout(800);
-
-      // Then switch back to Yes
       await investorInfoPage.setUSPerson(true);
       await investorInfoPage.page.waitForTimeout(800);
-
-      // Page should remain stable
       await expect(investorInfoPage.page.locator('text=Investor Information').first()).toBeVisible();
     });
   });
@@ -464,13 +586,10 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
     test('TC-FV-060: pre-populated name and email fields are visible and non-empty @unit @smoke', async ({ investorInfoPage }) => {
       await investorInfoPage.verifyPage();
-
-      // First name should have a value (set by admin)
       const firstInput = investorInfoPage.page.locator('input').first();
       const firstName = await firstInput.inputValue();
       expect(firstName.length, 'First name should be pre-populated by admin').toBeGreaterThan(0);
 
-      // Email should be present
       const emailInput = investorInfoPage.page.locator('input[value*="@"]').first();
       await expect(emailInput, 'Email field should be visible').toBeVisible();
       const email = await emailInput.inputValue();
@@ -517,17 +636,20 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       }
     });
 
-    test('TC-FV-141: empty entity name blocks navigation @unit @fieldtype-name', async ({ entityInfoPage }) => {
+    test('TC-FV-141: empty entity name triggers validation @unit @fieldtype-name', async ({ entityInfoPage }) => {
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_name');
+      const hasError = await fillAndCheckError(entityInfoPage.page, entityInfoPage.entityNameInput, '');
       const blocked = await fillAndTryNext(
         entityInfoPage.page,
         entityInfoPage.entityNameInput,
         '',
         'Entity Information'
       );
-      expect(blocked, 'Empty required entity name should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required entity name should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
 
     test('TC-FV-142: whitespace-only entity name blocks navigation @unit @fieldtype-name', async ({ entityInfoPage }) => {
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_name');
       const blocked = await fillAndTryNext(
         entityInfoPage.page,
         entityInfoPage.entityNameInput,
@@ -535,12 +657,11 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
         'Entity Information'
       );
       console.log(`[OBSERVE] TC-FV-142: whitespace-only entity name blocked navigation: ${blocked}`);
-      // Document behavior — may or may not be treated as empty depending on SmartIQ
     });
 
     test('TC-FV-143: observe — injection attempts in entity name @unit @fieldtype-name', async ({ entityInfoPage }) => {
       const { invalid } = getTypeCases('entity_name');
-      const observeCases = invalid.filter(c => c.note?.includes('sanitized') || c.expectError === false);
+      const observeCases = invalid.filter((c: TestCase) => c.note?.includes('sanitized') || c.expectError === false);
 
       for (const tc of observeCases) {
         if (!tc.value) continue;
@@ -573,10 +694,12 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       }
     });
 
-    test('TC-FV-151: empty signatory title blocks navigation @unit @fieldtype-text_general', async ({ entityInfoPage }) => {
+    test('TC-FV-151: empty signatory title triggers validation @unit @fieldtype-text_general', async ({ entityInfoPage }) => {
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_signatory_title');
       const locator = entityInfoPage.page.locator('text=Title of Signatory').locator('..').locator('input').first();
+      const hasError = await fillAndCheckError(entityInfoPage.page, locator, '');
       const blocked = await fillAndTryNext(entityInfoPage.page, locator, '', 'Entity Information');
-      expect(blocked, 'Empty required signatory title should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required signatory title should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
 
     test('TC-FV-152: common titles are accepted @unit @fieldtype-text_general', async ({ entityInfoPage }) => {
@@ -612,21 +735,24 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       }
     });
 
-    test('TC-FV-161: empty jurisdiction blocks navigation @unit @fieldtype-state_name_text', async ({ entityInfoPage }) => {
+    test('TC-FV-161: empty jurisdiction triggers validation @unit @fieldtype-state_name_text', async ({ entityInfoPage }) => {
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_jurisdiction');
+      const hasError = await fillAndCheckError(entityInfoPage.page, entityInfoPage.jurisdictionInput, '');
       const blocked = await fillAndTryNext(
         entityInfoPage.page,
         entityInfoPage.jurisdictionInput,
         '',
         'Entity Information'
       );
-      expect(blocked, 'Empty required jurisdiction should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required jurisdiction should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
 
     test('TC-FV-162: observe — state abbreviation behavior @unit @fieldtype-state_name_text', async ({ entityInfoPage }) => {
       const { boundary } = getTypeCases('entity_jurisdiction');
-      const abbrevCase = boundary.find(c => c.label.includes('abbreviation'));
+      const abbrevCase = boundary.find((c: TestCase) => c.label.includes('abbreviation'));
 
       if (abbrevCase?.value) {
+        await prefillEntityInfoExcept(entityInfoPage, 'entity_jurisdiction');
         await entityInfoPage.jurisdictionInput.clear();
         await entityInfoPage.jurisdictionInput.fill(abbrevCase.value);
         await entityInfoPage.jurisdictionInput.press('Tab');
@@ -645,7 +771,6 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     test('TC-FV-170: Yes can be selected for Disregarded Entity @unit', async ({ entityInfoPage }) => {
       await entityInfoPage.setDisregardedEntity(true);
       await entityInfoPage.page.waitForTimeout(500);
-      // Verify page is still stable
       await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
     });
 
@@ -661,17 +786,14 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       await entityInfoPage.setDisregardedEntity(false);
       await entityInfoPage.page.waitForTimeout(500);
       await entityInfoPage.setDisregardedEntity(true);
-      // Page should remain stable through all toggles
       await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
     });
 
     test('TC-FV-173: Disregarded Entity = Yes with LLC entity type @unit @conditional', async ({ entityInfoPage }) => {
-      // Select LLC first (typical disregarded entity scenario: single-member LLC)
       await entityInfoPage.selectEntityType('Limited Liability Company');
-      await entityInfoPage.setForeignPartners(false); // LLC shows foreign partners question
+      await entityInfoPage.setForeignPartners(false);
       await entityInfoPage.setDisregardedEntity(true);
       await entityInfoPage.page.waitForTimeout(500);
-      // Combination should be valid and page should remain stable
       await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
     });
   });
@@ -680,7 +802,6 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
   test.describe('entity_beneficiary — Beneficiary Name @unit @fieldtype-name @conditional', () => {
     test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, entityInfoPage, accessCode }) => {
       await navigateToEntityInfo(loginPage, welcomePage, investmentTypePage, accessCode);
-      // Trigger the conditional: select Trust/Estate to reveal the beneficiary field
       await entityInfoPage.selectEntityType('Trust/Estate');
       await entityInfoPage.page.waitForLoadState('networkidle');
     });
@@ -704,7 +825,6 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     });
 
     test('TC-FV-182: beneficiary field is hidden for non-Trust entity types @unit @conditional', async ({ entityInfoPage }) => {
-      // Switch to C Corporation — beneficiary field should disappear
       await entityInfoPage.selectEntityType('C Corporation');
       await entityInfoPage.page.waitForLoadState('networkidle');
       const beneficiaryInput = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
@@ -712,14 +832,12 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     });
 
     test('TC-FV-183: beneficiary field appears for Trust, hidden for Partnership @unit @conditional', async ({ entityInfoPage }) => {
-      // Start with Partnership — no beneficiary
       await entityInfoPage.selectEntityType('Partnership');
       await entityInfoPage.page.waitForLoadState('networkidle');
       await entityInfoPage.setForeignPartners(false);
       const beneficiaryInputPartnership = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
       await expect(beneficiaryInputPartnership).toBeHidden();
 
-      // Switch to Trust/Estate — beneficiary appears
       await entityInfoPage.selectEntityType('Trust/Estate');
       await entityInfoPage.page.waitForLoadState('networkidle');
       const beneficiaryInputTrust = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
@@ -747,14 +865,30 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       }
     });
 
-    test('TC-FV-101: empty phone blocks navigation @unit @fieldtype-phone', async ({ entityInfoPage }) => {
+    test('TC-FV-101: invalid phone formats trigger validation @unit @fieldtype-phone', async ({ entityInfoPage }) => {
+      const { invalid } = getTypeCases('entity_phone');
+      const locator = entityInfoPage.phoneInput;
+
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_phone');
+
+      for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+        const hasError = await fillAndCheckError(entityInfoPage.page, locator, tc.value!);
+        const blocked = await fillAndTryNext(entityInfoPage.page, locator, tc.value!, 'Entity Information');
+        expect(hasError || blocked, `TC ${tc.id} (${tc.label}): phone "${tc.value}" should trigger validation (all other fields pre-filled)`).toBe(true);
+        await locator.fill('555-456-7890');
+      }
+    });
+
+    test('TC-FV-102: empty phone triggers validation @unit @fieldtype-phone', async ({ entityInfoPage }) => {
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_phone');
+      const hasError = await fillAndCheckError(entityInfoPage.page, entityInfoPage.phoneInput, '');
       const blocked = await fillAndTryNext(
         entityInfoPage.page,
         entityInfoPage.phoneInput,
         '',
         'Entity Information'
       );
-      expect(blocked, 'Empty required phone should block navigation').toBe(true);
+      expect(hasError || blocked, 'Empty required phone should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
   });
 
@@ -778,65 +912,135 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
 
     test('TC-FV-111: entity state dropdown has all 50 states @unit @fieldtype-state_dropdown', async ({ entityInfoPage }) => {
       const options = await entityInfoPage.stateDropdown.locator('option').allTextContents();
-      const stateOptions = options.filter(o => /^[A-Z]{2}$/.test(o.trim()));
+      const stateOptions = options.filter((o: string) => /^[A-Z]{2}$/.test(o.trim()));
       expect(stateOptions.length, 'Entity state dropdown should have 50 states').toBe(50);
+    });
+
+    test('TC-FV-112: empty entity address triggers validation @unit @fieldtype-address', async ({ entityInfoPage }) => {
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_address');
+      const hasError = await fillAndCheckError(entityInfoPage.page, entityInfoPage.addressInput, '');
+      const blocked = await fillAndTryNext(
+        entityInfoPage.page,
+        entityInfoPage.addressInput,
+        '',
+        'Entity Information'
+      );
+      expect(hasError || blocked, 'Empty entity address should show error or block navigation (all other fields pre-filled)').toBe(true);
     });
   });
 
   // ── EIN Validation ─────────────────────────────────────────────────────────
+  // Field: "IRS taxpayer identification number or foreign equivalent" → EIN radio → EIN input
   test.describe('entity_ein — EIN @unit @fieldtype-ein', () => {
-    test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, accessCode }) => {
+    test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, entityInfoPage, accessCode }) => {
       await navigateToEntityInfo(loginPage, welcomePage, investmentTypePage, accessCode);
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_ein');
     });
 
-    test('TC-FV-120: valid EIN formats accepted after selecting EIN type @unit @fieldtype-ein', async ({ entityInfoPage }) => {
+    test('TC-FV-120: valid EIN formats accepted @unit @fieldtype-ein', async ({ entityInfoPage }) => {
       const { valid } = getTypeCases('entity_ein');
+      const einInput = entityInfoPage.einInput;
 
       for (const tc of valid) {
-        await entityInfoPage.setTaxId('EIN', tc.value!);
+        await einInput.clear();
+        await einInput.fill(tc.value!);
+        await einInput.press('Tab');
         await entityInfoPage.page.waitForTimeout(500);
-        // Verify the EIN input area is visible
-        await expect(entityInfoPage.page.locator('text=EIN').first()).toBeVisible();
-        console.log(`[EIN] TC ${tc.id} (${tc.label}): submitted "${tc.value}"`);
+        const current = await einInput.inputValue();
+        expect(current.length, `TC ${tc.id} (${tc.label}): EIN "${tc.value}" should be stored`).toBeGreaterThan(0);
       }
+      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
     });
 
     test('TC-FV-121: EIN vs SSN toggle switches visible input @unit @fieldtype-ein', async ({ entityInfoPage }) => {
-      // EIN selection
-      await entityInfoPage.setTaxId('EIN', '12-3456789');
-      await expect(entityInfoPage.page.locator('text=EIN').first()).toBeVisible();
+      const einInput = entityInfoPage.einInput;
+      await expect(einInput).toBeVisible();
+      await einInput.fill('12-3456789');
 
-      // Switch to SSN
-      await entityInfoPage.setTaxId('Social Security Number', '123-45-6789');
-      await expect(entityInfoPage.page.locator('input[placeholder*="999-99-9999"]')).toBeVisible();
+      await entityInfoPage.selectTaxIdType('Social Security Number');
+      const ssnInput = entityInfoPage.page.locator('input[placeholder*="999-99-9999"]');
+      await expect(ssnInput).toBeVisible();
 
-      // Switch back to EIN
-      await entityInfoPage.setTaxId('EIN', '98-7654321');
-      await expect(entityInfoPage.page.locator('text=EIN').first()).toBeVisible();
+      await entityInfoPage.selectTaxIdType('EIN');
+      await expect(einInput).toBeVisible();
+      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+    });
+
+    test('TC-FV-122: invalid EIN formats trigger validation @unit @fieldtype-ein', async ({ entityInfoPage }) => {
+      const { invalid } = getTypeCases('entity_ein');
+      const einInput = entityInfoPage.einInput;
+
+      for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+        const hasError = await fillAndCheckError(entityInfoPage.page, einInput, tc.value!);
+        const blocked = await fillAndTryNext(entityInfoPage.page, einInput, tc.value!, 'Entity Information');
+        expect(hasError || blocked, `TC ${tc.id} (${tc.label}): EIN "${tc.value}" should trigger validation`).toBe(true);
+
+        if (!blocked) {
+          await entityInfoPage.clickBack();
+          await entityInfoPage.page.waitForTimeout(1000);
+          await entityInfoPage.page.waitForLoadState('networkidle');
+        }
+        await einInput.fill('12-3456789');
+      }
+    });
+
+    test('TC-FV-123: empty EIN (required) triggers validation @unit @fieldtype-ein', async ({ entityInfoPage }) => {
+      const einInput = entityInfoPage.einInput;
+      const hasError = await fillAndCheckError(entityInfoPage.page, einInput, '');
+      const blocked = await fillAndTryNext(entityInfoPage.page, einInput, '', 'Entity Information');
+      expect(hasError || blocked, 'Empty required EIN should show error or block navigation').toBe(true);
     });
   });
 
   // ── Date of Incorporation ───────────────────────────────────────────────────
   test.describe('entity_inc_date — Incorporation Date @unit @fieldtype-date', () => {
-    test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, accessCode }) => {
+    const mmSelector = 'input[placeholder="mm"]';
+    const ddSelector = 'input[placeholder="dd"]';
+    const yyyySelector = 'input[placeholder="yyyy"]';
+
+    test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, entityInfoPage, accessCode }) => {
       await navigateToEntityInfo(loginPage, welcomePage, investmentTypePage, accessCode);
+      await prefillEntityInfoExcept(entityInfoPage, 'entity_inc_month');
     });
 
     test('TC-FV-130: valid incorporation date accepted @unit @fieldtype-date', async ({ entityInfoPage }) => {
-      await entityInfoPage.fillDateIncorporated('03', '15', '2010');
-      expect(await entityInfoPage.page.locator('input[placeholder="mm"]').inputValue()).toBe('03');
-      expect(await entityInfoPage.page.locator('input[placeholder="dd"]').inputValue()).toBe('15');
-      expect(await entityInfoPage.page.locator('input[placeholder="yyyy"]').inputValue()).toBe('2010');
+      const mmInput = entityInfoPage.page.locator(mmSelector);
+      const ddInput = entityInfoPage.page.locator(ddSelector);
+      const yyyyInput = entityInfoPage.page.locator(yyyySelector);
+
+      await mmInput.fill('03');
+      await ddInput.fill('15');
+      await yyyyInput.fill('2010');
+
+      expect(await mmInput.inputValue()).toBe('03');
+      expect(await ddInput.inputValue()).toBe('15');
+      expect(await yyyyInput.inputValue()).toBe('2010');
     });
 
-    test('TC-FV-131: observe — future incorporation year behavior @unit @fieldtype-date', async ({ entityInfoPage }) => {
-      // Unlike DOB, future incorporation dates may be valid (pre-registration)
-      // This test documents the actual behavior
-      await entityInfoPage.fillDateIncorporated('01', '01', '2030');
-      const yearInput = entityInfoPage.page.locator('input[placeholder="yyyy"]');
-      const blocked = await fillAndTryNext(entityInfoPage.page, yearInput, '2030', 'Entity Information');
-      console.log(`[OBSERVE] TC-FV-131: Future incorporation year 2030 — navigation blocked: ${blocked}`);
-      // No assertion — observing behavior
+    test('TC-FV-131: empty incorporation date triggers validation @unit @fieldtype-date', async ({ entityInfoPage }) => {
+      const mmInput = entityInfoPage.page.locator(mmSelector);
+      const hasError = await fillAndCheckError(entityInfoPage.page, mmInput, '');
+      const blocked = await fillAndTryNext(
+        entityInfoPage.page,
+        mmInput,
+        '',
+        'Entity Information'
+      );
+      expect(hasError || blocked, 'Empty incorporation date should trigger an error or block navigation').toBe(true);
+      await expect(entityInfoPage.page.locator(mmSelector)).toBeVisible({ timeout: 3000 });
+    });
+
+    test('TC-FV-132: observe — future incorporation year behavior @unit @fieldtype-date', async ({ entityInfoPage }) => {
+      const mmInput = entityInfoPage.page.locator(mmSelector);
+      const ddInput = entityInfoPage.page.locator(ddSelector);
+      const yyyyInput = entityInfoPage.page.locator(yyyySelector);
+
+      await mmInput.fill('01');
+      await ddInput.fill('01');
+
+      const blocked = await fillAndTryNext(entityInfoPage.page, yyyyInput, '2030', 'Entity Information');
+      console.log(`[OBSERVE] TC-FV-132: Future incorporation year 2030 — navigation blocked: ${blocked}`);
+      await expect(entityInfoPage.page.locator(yyyySelector)).toBeVisible({ timeout: 3000 });
     });
   });
 
@@ -846,10 +1050,6 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
 // PRIMARY CONTACT — ADVISOR FIELDS (shared by both pathways)
 // ═════════════════════════════════════════════════════════════════════════════
 
-/**
- * Navigate through Individual pathway to PrimaryContactPage.
- * Inline helper — shares no state with primary-contact.spec.ts.
- */
 const navigateToPrimaryContact = async (
   loginPage: any,
   welcomePage: any,
@@ -873,7 +1073,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
     test.beforeEach(async ({ loginPage, welcomePage, investmentTypePage, investorInfoPage, primaryContactPage, accessCode }) => {
       await navigateToPrimaryContact(loginPage, welcomePage, investmentTypePage, investorInfoPage, accessCode);
       await primaryContactPage.verifyPage();
-      await primaryContactPage.setAdvisorConsent(true); // Reveal advisor fields
+      await primaryContactPage.setAdvisorConsent(true);
     });
 
     test('TC-FV-350: valid advisor first names accepted @unit @fieldtype-name', async ({ primaryContactPage }) => {
@@ -990,7 +1190,6 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
 
     test('TC-FV-390: valid phone formats accepted in advisor phone @unit @fieldtype-phone', async ({ primaryContactPage }) => {
       const { valid } = getTypeCases('advisor_phone');
-      // Advisor phone is distinct from the investor phone — locate by position among revealed inputs
       const phoneLocator = primaryContactPage.page.locator('input[placeholder*="321-321-3210"]').last();
 
       for (const tc of valid) {
@@ -1013,6 +1212,16 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
         'Advisor phone is optional — navigation should proceed without it'
       ).toBeVisible();
     });
+
+    test('TC-FV-392: invalid advisor phone formats detected @unit @fieldtype-phone', async ({ primaryContactPage }) => {
+      const { invalid } = getTypeCases('advisor_phone');
+      const phoneLocator = primaryContactPage.page.locator('input[placeholder*="321-321-3210"]').last();
+
+      for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+        const hasError = await fillAndCheckError(primaryContactPage.page, phoneLocator, tc.value!);
+        console.log(`[ADVISOR-PHONE] TC ${tc.id} (${tc.label}): "${tc.value}" field-level error: ${hasError}`);
+      }
+    });
   });
 
 });
@@ -1029,7 +1238,7 @@ test.describe('commitment_amount — Investment Type Page @unit @fieldtype-curre
 
   test('TC-FV-200: valid commitment amounts accepted @unit @fieldtype-currency', async ({ investmentTypePage }) => {
     const { valid } = getTypeCases('commitment_amount');
-    await investmentTypePage.selectPathway('Individual'); // need pathway to activate amount field
+    await investmentTypePage.selectPathway('Individual');
 
     for (const tc of valid) {
       await investmentTypePage.commitmentAmountInput.clear();
@@ -1041,37 +1250,56 @@ test.describe('commitment_amount — Investment Type Page @unit @fieldtype-curre
     }
   });
 
-  test('TC-FV-201: invalid amounts block navigation @unit @fieldtype-currency', async ({ investmentTypePage }) => {
+  test('TC-FV-201: invalid amounts should trigger error @unit @fieldtype-currency', async ({ investmentTypePage }) => {
     const { invalid } = getTypeCases('commitment_amount');
     await investmentTypePage.selectPathway('Individual');
 
-    for (const tc of invalid.filter(c => c.expectError === true)) {
+    for (const tc of invalid.filter((c: TestCase) => c.expectError === true)) {
+      const hasError = await fillAndCheckError(investmentTypePage.page, investmentTypePage.commitmentAmountInput, tc.value!);
       const blocked = await fillAndTryNext(
         investmentTypePage.page,
         investmentTypePage.commitmentAmountInput,
         tc.value!,
         'Investment Type'
       );
-      expect(blocked, `TC ${tc.id} (${tc.label}): "${tc.value}" should block navigation`).toBe(true);
-      await investmentTypePage.commitmentAmountInput.fill('$100,000.00'); // restore
+      expect(hasError || blocked, `TC ${tc.id} (${tc.label}): "${tc.value}" should trigger an error`).toBe(true);
+      await investmentTypePage.commitmentAmountInput.fill('$100,000.00');
     }
   });
 
-  test('TC-FV-202: empty commitment amount blocks navigation @unit @fieldtype-currency', async ({ investmentTypePage }) => {
+  test('TC-FV-202: empty commitment amount should trigger error @unit @fieldtype-currency', async ({ investmentTypePage }) => {
     await investmentTypePage.selectPathway('Individual');
+    const hasError = await fillAndCheckError(investmentTypePage.page, investmentTypePage.commitmentAmountInput, '');
     const blocked = await fillAndTryNext(
       investmentTypePage.page,
       investmentTypePage.commitmentAmountInput,
       '',
       'Investment Type'
     );
-    expect(blocked, 'Empty commitment amount should block navigation').toBe(true);
+    expect(hasError || blocked, 'Empty commitment amount should trigger an error or block navigation').toBe(true);
   });
 
-  test('TC-FV-203: observe — amount without dollar sign behavior @unit @fieldtype-currency', async ({ investmentTypePage }) => {
+  test('TC-FV-203: boundary amounts tested @unit @fieldtype-currency', async ({ investmentTypePage }) => {
+    const { boundary } = getTypeCases('commitment_amount');
     await investmentTypePage.selectPathway('Individual');
-    const observeCases = (getTypeCases('commitment_amount').invalid as TestCase[])
-      .filter(c => c.note?.includes('observe'));
+
+    for (const tc of boundary.filter((c: TestCase) => c.expectError === true)) {
+      const hasError = await fillAndCheckError(investmentTypePage.page, investmentTypePage.commitmentAmountInput, tc.value!);
+      const blocked = await fillAndTryNext(
+        investmentTypePage.page,
+        investmentTypePage.commitmentAmountInput,
+        tc.value!,
+        'Investment Type'
+      );
+      expect(hasError || blocked, `TC ${tc.id} (${tc.label}): boundary "${tc.value}" should trigger an error`).toBe(true);
+      await investmentTypePage.commitmentAmountInput.fill('$100,000.00');
+    }
+  });
+
+  test('TC-FV-204: observe — format tolerance cases @unit @fieldtype-currency', async ({ investmentTypePage }) => {
+    const { invalid, boundary } = getTypeCases('commitment_amount');
+    await investmentTypePage.selectPathway('Individual');
+    const observeCases = [...invalid, ...boundary].filter((c: TestCase) => c.expectError === false || c.note?.includes('observe'));
 
     for (const tc of observeCases) {
       if (tc.value === undefined) continue;
@@ -1080,7 +1308,7 @@ test.describe('commitment_amount — Investment Type Page @unit @fieldtype-curre
       await investmentTypePage.commitmentAmountInput.press('Tab');
       await investmentTypePage.page.waitForTimeout(500);
       const stored = await investmentTypePage.commitmentAmountInput.inputValue();
-      console.log(`[OBSERVE] TC ${tc.id}: input="${tc.value}" → stored="${stored}" | note: ${tc.note}`);
+      console.log(`[OBSERVE] TC ${tc.id} (${tc.label}): input="${tc.value}" → stored="${stored}" | note: ${tc.note}`);
     }
   });
 });

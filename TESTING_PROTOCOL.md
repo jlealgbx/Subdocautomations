@@ -76,9 +76,13 @@ For field-level testing, navigate to each page individually using `loginAndNavig
 1. Login
 2. Welcome
 3. Investment Type (select entity type, enter commitment amount)
-4. Entity Information ← most fields here
-5. Eligibility
-6. Primary Contact and Advisor
+4. Entity Information ← entity details, conditional fields
+5. Primary Contact and Advisor ← advisor consent, primary contact selection
+6. Entity Certifications ← 12 Yes/No questions
+7. Eligibility - Accredited Investor ← 15 Yes/No questions
+8. Eligibility - Qualified Purchaser ← 5 Yes/No questions
+9. Summary Review
+10. Acknowledgement ← initials
 
 ---
 
@@ -317,10 +321,31 @@ OBSERVATIONS (document, no action required unless behavior changes):
 | `entity_ssn_taxid` | SSN (tax ID) | EntityInfoPage | entity (conditional) |
 | `entity_disregarded` | Disregarded Entity? | EntityInfoPage | entity |
 | `entity_beneficiary` | Beneficiary Name | EntityInfoPage | entity (conditional) |
+| `entity_signatory_name` | Name of Signatory | EntityInfoPage | entity (read-only) |
+| `entity_email` | Email | EntityInfoPage | entity (read-only) |
+| `entity_country` | Country | EntityInfoPage | entity |
+| `entity_fincen_id` | FinCEN ID | EntityInfoPage | entity (optional) |
+| `entity_other_tax_classification` | Other Tax Classification | EntityInfoPage | entity (conditional: type=Other) |
+| `entity_disregarded_taxpayer_name` | Taxpayer Name | EntityInfoPage | entity (conditional: disregarded=Yes) |
+| `entity_disregarded_taxpayer_id` | Taxpayer ID | EntityInfoPage | entity (conditional: disregarded=Yes) |
 | `advisor_consent` | Advisor Portal Consent | PrimaryContactPage | both |
 | `advisor_first_name` | Advisor First Name | PrimaryContactPage | both (conditional) |
+| `advisor_middle_name` | Advisor Middle Name | PrimaryContactPage | both (conditional) |
 | `advisor_last_name` | Advisor Last Name | PrimaryContactPage | both (conditional) |
+| `advisor_suffix` | Advisor Suffix | PrimaryContactPage | both (conditional) |
 | `advisor_company` | Advisor Company | PrimaryContactPage | both (conditional) |
 | `advisor_title` | Advisor Title | PrimaryContactPage | both (conditional) |
 | `advisor_email` | Advisor Email | PrimaryContactPage | both (conditional) |
 | `advisor_phone` | Advisor Phone | PrimaryContactPage | both (conditional) |
+| `advisor_office_phone` | Advisor Office Phone | PrimaryContactPage | both (conditional) |
+| `advisor_address` | Advisor Address | PrimaryContactPage | both (conditional) |
+| `advisor_city` | Advisor City | PrimaryContactPage | both (conditional) |
+| `advisor_state` | Advisor State | PrimaryContactPage | both (conditional) |
+| `advisor_zip` | Advisor ZIP | PrimaryContactPage | both (conditional) |
+| `advisor_country` | Advisor Country | PrimaryContactPage | both (conditional) |
+| `primary_contact_selection` | Primary Contact | PrimaryContactPage | both |
+| `other_contact_*` | Other Contact fields (13) | PrimaryContactPage | both (conditional: Other) |
+| `cert_*` | Entity Certifications (12) | EntityCertificationsPage | entity |
+| `elig_entity_*` | Accredited Investor (15) | EligibilityAccreditedPage | entity |
+| `elig_entity_qp_*` | Qualified Purchaser (5) | EligibilityQualifiedPage | entity |
+| `acknowledgement_initials` | Initials | AcknowledgementPage | both |

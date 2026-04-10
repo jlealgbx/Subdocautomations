@@ -60,6 +60,8 @@ Desktop.ini
 # ── IDE / Editor ──────────────────────────────────────────────────────────
 .vscode/
 .idea/
+.cursor/*
+!.cursor/rules/
 *.swp
 *.swo
 *~
@@ -71,3 +73,11 @@ Desktop.ini
 .cache/
 .tmp/
 tmp/
+
+# ── Webapp ────────────────────────────────────────────────────────────────
+webapp/client/dist/
+webapp/client/node_modules/
+webapp/server/dist/
+webapp/server/node_modules/
+webapp/server/data/
+webapp/node_modules/

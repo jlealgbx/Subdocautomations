@@ -12,7 +12,7 @@ test.describe('Navigation @smoke', () => {
     await loginAndNavigateToInvestmentType(loginPage, welcomePage, accessCode);
   });
 
-  test('TC-004: Welcome page Next navigates to Investment Type', async ({
+  test('TC-005: Welcome page Next navigates to Investment Type', async ({
     loginPage,
     welcomePage,
     accessCode,

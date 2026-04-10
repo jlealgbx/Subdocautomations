@@ -19,6 +19,9 @@ export interface InvestorInfoData {
   maritalStatus: 'Single' | 'Married' | 'Widowed' | 'Divorced' | 'Registered Partnership';
   fincenId?: string;
   isUSPerson: boolean;
+  isPublicRecords?: boolean;
+  hasForeignPartners?: boolean;
+  hasAdditionalOwner?: boolean;
 }
 
 /**
@@ -63,7 +66,7 @@ export class InvestorInfoPage extends BasePage {
     this.stateDropdown = page.locator('select').first();
     this.zipInput = page.locator('input[placeholder*="23400"]');
     this.countryInput = page.locator('input[value*="United States"]').first();
-    this.ssnInput = page.locator('input[placeholder*="999-99-9999"]');
+    this.ssnInput = page.locator('input[placeholder*="999-99-9999"]').last();
     this.maritalStatusDropdown = page.locator('select:has(option:has-text("Single"))');
   }
 
@@ -77,39 +80,50 @@ export class InvestorInfoPage extends BasePage {
   /** Select Yes/No for Revocable Grantor Trust and handle conditional fields */
   async setRevocableGrantorTrust(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
+    // Trust Yes/No is the first radio group on this page
+    await this.page.getByRole('radio', { name: value }).first().click({ force: true });
 
-    // Find the trust question's radio group
-    const trustQuestion = this.page.locator('*:has-text("Revocable Grantor Trust")').first();
-    await trustQuestion.locator(`text=${value}`).first().click();
-
-    // Wait for AJAX conditional rendering
-    await this.page.waitForTimeout(1500);
+    await this.page.waitForTimeout(2000);
     await this.page.waitForLoadState('networkidle');
   }
 
   /** Verify trust conditional fields are VISIBLE */
   async verifyTrustFieldsVisible(): Promise<void> {
-    await expect(this.page.locator('text=Trust Name')).toBeVisible();
-    await expect(this.page.locator('text=Grantor Name')).toBeVisible();
-    await expect(this.page.locator('text=Grantor Social Security')).toBeVisible();
+    await expect(this.page.getByText('Trust Name', { exact: true })).toBeVisible();
+    await expect(this.page.getByText('Grantor Name', { exact: true })).toBeVisible();
+    await expect(this.page.getByText('Grantor Social Security Number', { exact: true })).toBeVisible();
   }
 
   /** Verify trust conditional fields are HIDDEN */
   async verifyTrustFieldsHidden(): Promise<void> {
-    await expect(this.page.locator('text=Trust Name')).toBeHidden();
-    await expect(this.page.locator('text=Grantor Name')).toBeHidden();
+    await expect(this.page.getByText('Trust Name', { exact: true })).toBeHidden();
+    await expect(this.page.getByText('Grantor Name', { exact: true })).toBeHidden();
   }
 
-  /** Fill trust conditional fields (only when visible) */
-  async fillTrustFields(trustName: string, grantorName: string, grantorSSN: string): Promise<void> {
-    // These fields only exist when Trust = Yes
-    const trustNameInput = this.page.locator('text=Trust Name').locator('..').locator('input').first();
-    const grantorNameInput = this.page.locator('text=Grantor Name').locator('..').locator('input').first();
-    const grantorSSNInput = this.page.locator('text=Grantor Social Security').locator('..').locator('input').first();
+  /** Fill trust text fields. SSN is optional here; in fillAllRequired it's handled separately. */
+  async fillTrustFields(trustName: string, grantorName: string, grantorSSN?: string): Promise<void> {
+    await this.page.getByLabel(/Trust Name/i).fill(trustName);
+    await this.page.getByLabel(/Grantor Name/i).fill(grantorName);
+    if (grantorSSN) {
+      await this.fillGrantorSSN(grantorSSN);
+    }
+  }
 
-    await trustNameInput.fill(trustName);
-    await grantorNameInput.fill(grantorName);
-    await grantorSSNInput.fill(grantorSSN);
+  /** Fill grantor SSN with input mask handling (confirmation handled in confirmAllSSN) */
+  async fillGrantorSSN(grantorSSN: string): Promise<void> {
+    const grantorSSNInput = this.page.locator('input[placeholder*="999-99-9999"]').first();
+    // Bypass the input mask by setting the value directly via JavaScript
+    await grantorSSNInput.evaluate((el: HTMLInputElement, ssn: string) => {
+      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype, 'value'
+      )?.set;
+      nativeInputValueSetter?.call(el, ssn);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, grantorSSN);
+    await grantorSSNInput.dispatchEvent('blur');
+    await this.page.waitForTimeout(2000);
+    await this.page.waitForLoadState('networkidle');
   }
 
   // ── Pre-populated Fields Verification ──
@@ -154,7 +168,6 @@ export class InvestorInfoPage extends BasePage {
   }): Promise<void> {
     await this.addressInput.fill(data.address);
     await this.cityInput.fill(data.city);
-    await this.stateDropdown.selectOption(data.state);
     await this.zipInput.fill(data.zip);
   }
 
@@ -166,7 +179,27 @@ export class InvestorInfoPage extends BasePage {
   }
 
   async fillSSN(ssn: string): Promise<void> {
-    await this.ssnInput.fill(ssn);
+    // SmartIQ input masks don't work with fill(); use pressSequentially
+    const digits = ssn.replace(/\D/g, '');
+    await this.ssnInput.click();
+    await this.page.waitForTimeout(300);
+    await this.ssnInput.pressSequentially(digits, { delay: 100 });
+    await this.page.waitForTimeout(2000);
+    await this.page.waitForLoadState('networkidle');
+  }
+
+  /** Click ALL SSN confirmation radios (grantor and/or regular) as the final step */
+  async confirmAllSSN(): Promise<void> {
+    const confirmRadios = this.page.getByRole('radio', { name: /SSN entered above is correct/i });
+    const count = await confirmRadios.count();
+    for (let i = 0; i < count; i++) {
+      const radio = confirmRadios.nth(i);
+      if (await radio.isVisible().catch(() => false)) {
+        await radio.click({ force: true });
+        await this.page.waitForTimeout(1000);
+        await this.page.waitForLoadState('networkidle');
+      }
+    }
   }
 
   async selectMaritalStatus(status: string): Promise<void> {
@@ -175,33 +208,70 @@ export class InvestorInfoPage extends BasePage {
 
   async setUSPerson(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
-    const usPerson = this.page.locator('*:has-text("United States person")').last();
-    await usPerson.locator(`text=${value}`).first().click();
+    // Scope to the US Person radiogroup to avoid hitting other Yes/No radios on the page
+    const usPersonGroup = this.page.getByRole('radiogroup', { name: /United States person/i });
+    await usPersonGroup.getByRole('radio', { name: value }).click({ force: true });
     await this.page.waitForTimeout(1000);
+    await this.page.waitForLoadState('networkidle');
+  }
+
+  async setPublicRecords(isYes: boolean): Promise<void> {
+    const value = isYes ? 'Yes' : 'No';
+    const group = this.page.getByRole('radiogroup', { name: /public records/i });
+    await group.getByRole('radio', { name: value }).click({ force: true });
+    await this.page.waitForTimeout(500);
+  }
+
+  async setForeignPartners(isYes: boolean): Promise<void> {
+    const value = isYes ? 'Yes' : 'No';
+    const group = this.page.getByRole('radiogroup', { name: /foreign partners/i });
+    await group.getByRole('radio', { name: value }).click({ force: true });
+    await this.page.waitForTimeout(500);
+  }
+
+  async setAdditionalOwner(isYes: boolean): Promise<void> {
+    const value = isYes ? 'Yes' : 'No';
+    const group = this.page.getByRole('radiogroup', { name: /Additional Owner/i });
+    await group.getByRole('radio', { name: value }).click({ force: true });
+    await this.page.waitForTimeout(1000);
+    await this.page.waitForLoadState('networkidle');
   }
 
   /** Fill all required fields in one call */
   async fillAllRequired(data: InvestorInfoData): Promise<void> {
+    // Phase 1: Radios and dropdowns (survive AJAX re-renders)
     await this.setRevocableGrantorTrust(data.isRevocableGrantorTrust);
-
-    if (data.isRevocableGrantorTrust && data.trustName) {
-      await this.fillTrustFields(
-        data.trustName,
-        data.grantorName || '',
-        data.grantorSSN || ''
-      );
-    }
-
-    await this.fillPhoneNumber(data.phoneNumber);
-    await this.fillAddress({
-      address: data.address,
-      city: data.city,
-      state: data.state,
-      zip: data.zip,
-    });
-    await this.fillDateOfBirth(data.dobMonth, data.dobDay, data.dobYear);
-    await this.fillSSN(data.ssn);
     await this.selectMaritalStatus(data.maritalStatus);
+
+    // Phase 2: State dropdown (AJAX clears all text inputs)
+    await this.stateDropdown.selectOption(data.state);
+    await this.page.waitForTimeout(2000);
+    await this.page.waitForLoadState('networkidle');
+
+    // Phase 3: SSN fills first (they trigger confirmation AJAX that clears nearby text)
+    if (data.isRevocableGrantorTrust && data.grantorSSN) {
+      await this.fillGrantorSSN(data.grantorSSN);
+    }
+    await this.fillSSN(data.ssn);
+
+    // Phase 4: ALL other text fields AFTER all AJAXes have settled
+    if (data.isRevocableGrantorTrust && data.trustName) {
+      await this.page.getByLabel(/Trust Name/i).fill(data.trustName);
+      await this.page.getByLabel(/Grantor Name/i).fill(data.grantorName || '');
+    }
+    await this.fillPhoneNumber(data.phoneNumber);
+    await this.fillDateOfBirth(data.dobMonth, data.dobDay, data.dobYear);
+    await this.addressInput.fill(data.address);
+    await this.cityInput.fill(data.city);
+    await this.zipInput.fill(data.zip);
+
+    // Phase 5: Remaining radio groups
     await this.setUSPerson(data.isUSPerson);
+    await this.setPublicRecords(data.isPublicRecords ?? false);
+    await this.setForeignPartners(data.hasForeignPartners ?? false);
+    await this.setAdditionalOwner(data.hasAdditionalOwner ?? false);
+
+    // Phase 6: SSN confirmations LAST (other radios can trigger AJAX that unchecks them)
+    await this.confirmAllSSN();
   }
 }

@@ -1,0 +1,45 @@
+---
+description: Standards for all Playwright test code in this project - locators, waits, assertions, and page object patterns
+globs: ["src/pages/**/*.ts", "tests/**/*.spec.ts", "src/fixtures/**/*.ts"]
+---
+
+## Locator Strategy (in order of preference)
+
+1. `getByRole('button', { name: 'Next' })` — semantic, accessible
+2. `getByLabel('First Name')` — tied to form labels
+3. `getByPlaceholder('999-99-9999')` — tied to placeholder text
+4. `getByTestId('investor-ssn')` — stable test hooks
+5. CSS selector scoped to a known container — last resort
+6. **NEVER** use `.nth()`, `.first()`, `.last()` based on DOM order for form inputs
+   - Exception: duplicate navigation buttons (Next/Back) where `.first()` is acceptable because both perform the same action
+
+## Wait Strategy
+
+- **NEVER** use `waitForTimeout()` with hardcoded millisecond values
+- Use `expect(locator).toBeVisible({ timeout: 5000 })` to wait for elements
+- Use `expect(page).toHaveURL(/expected-path/)` for navigation waits
+- Use `page.waitForLoadState('networkidle')` ONLY directly after explicit navigation clicks (clickNext, clickBack)
+- For AJAX re-renders (radio toggles, conditional fields), wait for the **resulting UI change** with an assertion, not a fixed delay
+
+## Assertion Quality
+
+- Every `test()` block MUST have at least one `expect()` assertion
+- Error detection MUST be scoped to the field under test, not the whole page
+- Use `expect(locator).toHaveAccessibleErrorMessage()` or scope error selectors to the field's parent container
+- For "blocked from navigating" checks, verify the specific page heading, not just "same page"
+- **NEVER** create observe-only tests that just `console.log` — always assert
+
+## Page Object Conventions
+
+- Constructor sets up all locators as class properties
+- Use descriptive locator names matching the field's visible label
+- Group locators by page section with whitespace
+- Methods should be action-oriented: `fillInvestorName()`, `verifyPageLoaded()`, `setRevocableGrantorTrust()`
+- Fill methods should accept data objects, not positional parameters
+- Each page object should have a `verifyPageLoaded()` that asserts the page heading
+
+## fieldRules.json Integration
+
+- Test cases for field validation should reference `fieldRules.json` field IDs
+- Match patterns (`labelText`, `placeholder`, `inputName`) in fieldRules should be kept in sync with page object locators
+- When fixing a locator, update both the page object AND the corresponding `matchPatterns` in fieldRules.json if they diverge

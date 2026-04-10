@@ -1,0 +1,74 @@
+---
+description: SmartIQ form engine specific patterns and workarounds for the GBX Subscription Document
+globs: ["src/pages/**/*.ts", "tests/**/*.spec.ts"]
+---
+
+## SmartIQ Form Engine Behavior
+
+This project automates a SmartIQ-powered subscription document wizard. SmartIQ has several DOM behaviors that require specific handling.
+
+## Duplicate Navigation Controls
+
+SmartIQ renders duplicate Next/Back/Save buttons (top and bottom of each page). Target with:
+```typescript
+this.nextButton = page.getByRole('button', { name: 'Next' }).first();
+```
+This is an accepted use of `.first()` because both buttons perform the same action.
+
+## Input Masks (SSN, EIN, Phone)
+
+SSN and EIN fields use JavaScript input masking. Approach in order:
+1. Try `page.fill()` first (works in most cases)
+2. If fill() doesn't produce the expected masked value, use `pressSequentially()` with 50ms delay between characters
+3. After filling, ALWAYS verify: `expect(input).toHaveValue(/\d{3}-\d{2}-\d{4}/)`
+
+Use a consistent approach per field type — do NOT mix strategies in the same page object.
+
+## AJAX Re-renders
+
+Radio button and dropdown changes can trigger SmartIQ to re-render parts of the form, which may:
+- Clear previously filled text inputs
+- Show/hide conditional field sections
+- Change the number of visible form elements
+
+Pattern for handling re-renders:
+```typescript
+async setRevocableGrantorTrust(isYes: boolean): Promise<void> {
+  await this.trustRadio.getByRole('radio', { name: isYes ? 'Yes' : 'No' }).click();
+  // Wait for the conditional section to appear/disappear
+  if (isYes) {
+    await expect(this.grantorSection).toBeVisible({ timeout: 5000 });
+  } else {
+    await expect(this.grantorSection).toBeHidden({ timeout: 5000 });
+  }
+}
+```
+
+Fill order matters: radio/conditional fields FIRST, wait for re-render, THEN fill text inputs.
+
+## Read-Only Pre-populated Fields
+
+Some fields (first name, email) are pre-populated by the admin Send and may be read-only. Check with:
+```typescript
+await expect(input).toBeDisabled();
+// OR
+await expect(input).toHaveAttribute('readonly', '');
+```
+Do NOT check CSS background color for read-only detection.
+
+## Page Titles
+
+SmartIQ page titles follow the pattern: `"Company Name - Page Name - Year"`. Extract the page name from the middle segment. Do not hardcode the full title string.
+
+## Validation Error Detection
+
+SmartIQ shows validation errors in several ways:
+- Inline error messages near the field
+- Page-level banners
+- Preventing navigation (Next button stays on same page)
+
+For field-level validation tests, prefer checking for error elements scoped to the field's container rather than scanning the entire page for `[class*="error"]`.
+
+## Sidebar Navigation
+
+The wizard sidebar contains links to each page. Links may contain substrings of other page names (e.g., "Eligibility" and "Entity Eligibility"). Always scope sidebar link clicks to exact text matches or use `{ exact: true }`.

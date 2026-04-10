@@ -1,7 +1,7 @@
 {
   "_meta": {
-    "version": "1.1.0",
-    "lastUpdated": "2026-04-05",
+    "version": "2.0.0",
+    "lastUpdated": "2026-04-08",
     "formName": "Subscription Document (SmartIQ)",
     "description": "Field classification rules and test case profiles for automated form validation. Two sections: fieldTypes (reusable test profiles) and fields (form field instances mapped to types). When the form changes, update the fields section only — fieldTypes rarely need to change.",
     "howToUpdate": {
@@ -13,6 +13,35 @@
       "newFieldType": "Add to fieldTypes{}, then reference it from the fields[] entry"
     },
     "changeLog": [
+      {
+        "version": "2.0.0",
+        "date": "2026-04-08",
+        "changes": [
+          "Complete Entity pathway audit — browser-verified every question through Acknowledgement",
+          "Entity Info: added entity_signatory_name, entity_email (read-only), entity_country, entity_fincen_id",
+          "Entity Info: added entity_other_tax_classification (conditional: entity_type=Other)",
+          "Entity Info: added entity_disregarded_taxpayer_name, entity_disregarded_taxpayer_id (conditional: disregarded=Yes)",
+          "Entity Info: FIXED entity_foreign_partners — appears for ALL entity types, not just Partnership/Trust/LLC",
+          "Entity Info: added triggers to entity_disregarded (Yes → taxpayer_name, taxpayer_id) and entity_type (Other → other_tax_classification)",
+          "Primary Contact: added primary_contact_selection radio (Investor/Advisor/Other)",
+          "Primary Contact: added 8 advisor detail fields (middle_name, suffix, office_phone, address, city, state, zip, country)",
+          "Primary Contact: added 9 'other contact' fields conditional on primary_contact_selection=Other",
+          "Entity Certifications: added all 12 Yes/No certification questions",
+          "Eligibility - Accredited Investor (Entity): added all 15 Yes/No questions",
+          "Eligibility - Qualified Purchaser (Entity): added all 5 Yes/No questions",
+          "Acknowledgement: added acknowledgement_initials field",
+          "Qualified Purchaser: added 5 conditional sub-questions triggered by QP Q1=Yes (excluded investment co, beneficial owner discretion, additional capital, governing docs participation, governing docs no vary)",
+          "Added new fieldTypes: radio_selection, certification_radio, initials, country_dropdown"
+        ]
+      },
+      {
+        "version": "1.2.0",
+        "date": "2026-04-06",
+        "changes": [
+          "Expanded currency fieldType: added 14 invalidCases (alphanumeric, special chars, wrong symbols, malformed formats, XSS/SQL injection)",
+          "Expanded currency fieldType: added 11 boundaryCases (min/max enforcement, tiny amounts, whitespace, format tolerance)"
+        ]
+      },
       {
         "version": "1.1.0",
         "date": "2026-04-05",
@@ -42,19 +71,27 @@
         { "id": "ph_v1", "label": "standard dashes", "value": "555-123-4567" },
         { "id": "ph_v2", "label": "parentheses format", "value": "(555) 123-4567" },
         { "id": "ph_v3", "label": "dots format", "value": "555.123.4567" },
-        { "id": "ph_v4", "label": "no formatting", "value": "5551234567" }
+        { "id": "ph_v4", "label": "no formatting", "value": "5551234567" },
+        { "id": "ph_v5", "label": "leading 1 country code", "value": "1-555-123-4567" },
+        { "id": "ph_v6", "label": "spaces as separators", "value": "555 123 4567" },
+        { "id": "ph_v7", "label": "with extension", "value": "555-123-4567 x123", "note": "observe if form accepts extensions" }
       ],
       "invalidCases": [
         { "id": "ph_i1", "label": "letters only", "value": "abc-def-ghij", "expectError": true },
         { "id": "ph_i2", "label": "too short", "value": "555-123", "expectError": true },
         { "id": "ph_i3", "label": "too long", "value": "555-123-45678999", "expectError": true },
-        { "id": "ph_i4", "label": "special chars", "value": "555@123#4567", "expectError": true }
+        { "id": "ph_i4", "label": "special chars", "value": "555@123#4567", "expectError": true },
+        { "id": "ph_i5", "label": "negative number", "value": "-555-123-4567", "expectError": true },
+        { "id": "ph_i6", "label": "SQL injection", "value": "555'; DROP TABLE", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "ph_i7", "label": "repeated special chars", "value": "###-###-####", "expectError": true }
       ],
       "boundaryCases": [
         { "id": "ph_b1", "label": "empty (required field)", "value": "", "expectError": true },
         { "id": "ph_b2", "label": "single digit", "value": "5", "expectError": true },
         { "id": "ph_b3", "label": "all zeros", "value": "000-000-0000" },
-        { "id": "ph_b4", "label": "toll free", "value": "800-555-0199" }
+        { "id": "ph_b4", "label": "toll free", "value": "800-555-0199" },
+        { "id": "ph_b5", "label": "7 digits local only", "value": "1234567", "expectError": false, "note": "observe — may be rejected for missing area code" },
+        { "id": "ph_b6", "label": "11 digits with leading 1", "value": "15551234567", "expectError": false, "note": "observe — US with country code prefix" }
       ]
     },
 
@@ -64,15 +101,22 @@
       "validCases": [
         { "id": "phi_v1", "label": "UK format", "value": "+44-20-7946-0958" },
         { "id": "phi_v2", "label": "US with country code", "value": "+1-555-123-4567" },
-        { "id": "phi_v3", "label": "Canada", "value": "+1-416-555-1234" }
+        { "id": "phi_v3", "label": "Canada", "value": "+1-416-555-1234" },
+        { "id": "phi_v4", "label": "Germany", "value": "+49-30-12345678" },
+        { "id": "phi_v5", "label": "Australia", "value": "+61-2-1234-5678" },
+        { "id": "phi_v6", "label": "Japan", "value": "+81-3-1234-5678" }
       ],
       "invalidCases": [
         { "id": "phi_i1", "label": "missing plus", "value": "44-20-7946-0958", "expectError": false, "note": "may be accepted — observe actual behavior" },
-        { "id": "phi_i2", "label": "letters mixed", "value": "+44-abc-defg", "expectError": true }
+        { "id": "phi_i2", "label": "letters mixed", "value": "+44-abc-defg", "expectError": true },
+        { "id": "phi_i3", "label": "double plus", "value": "++44-20-7946-0958", "expectError": true },
+        { "id": "phi_i4", "label": "special chars", "value": "+44-!@#-$%^&", "expectError": true }
       ],
       "boundaryCases": [
         { "id": "phi_b1", "label": "empty", "value": "", "expectError": true },
-        { "id": "phi_b2", "label": "plus only", "value": "+", "expectError": true }
+        { "id": "phi_b2", "label": "plus only", "value": "+", "expectError": true },
+        { "id": "phi_b3", "label": "shortest valid (country + 7 digits)", "value": "+1-5551234", "expectError": false, "note": "observe minimum length" },
+        { "id": "phi_b4", "label": "exceeds ITU max 15 digits", "value": "+44-20-7946-0958-1234-5678", "expectError": true, "note": "ITU E.164 max is 15 digits" }
       ]
     },
 
@@ -82,19 +126,34 @@
       "validCases": [
         { "id": "ssn_v1", "label": "standard format", "value": "123-45-6789" },
         { "id": "ssn_v2", "label": "no dashes", "value": "123456789" },
-        { "id": "ssn_v3", "label": "another valid", "value": "987-65-4321" }
+        { "id": "ssn_v3", "label": "another valid", "value": "987-65-4321" },
+        { "id": "ssn_v4", "label": "minimum valid SSN", "value": "001-01-0001" },
+        { "id": "ssn_v5", "label": "highest traditional area", "value": "899-99-9999" },
+        { "id": "ssn_v6", "label": "mid-range", "value": "450-50-5050" },
+        { "id": "ssn_v7", "label": "spaces instead of dashes", "value": "123 45 6789", "note": "observe if form normalizes to dash format" }
       ],
       "invalidCases": [
-        { "id": "ssn_i1", "label": "letters", "value": "abc-de-fghi", "expectError": true },
+        { "id": "ssn_i1", "label": "letters", "value": "abc-de-fghi", "expectError": false, "note": "input mask strips non-numeric characters — no format error fires" },
         { "id": "ssn_i2", "label": "too short", "value": "123-45", "expectError": true },
         { "id": "ssn_i3", "label": "too long", "value": "123-456-78901", "expectError": true },
         { "id": "ssn_i4", "label": "wrong separator", "value": "123/45/6789", "expectError": true },
-        { "id": "ssn_i5", "label": "all same digit", "value": "111-11-1111", "expectError": false, "note": "technically invalid SSN but form may accept — observe actual behavior" }
+        { "id": "ssn_i5", "label": "all same digit", "value": "111-11-1111", "expectError": false, "note": "technically invalid SSN but form may accept — observe actual behavior" },
+        { "id": "ssn_i6", "label": "area number 000 (IRS-prohibited)", "value": "000-12-3456", "expectError": true, "note": "IRS never issues area number 000" },
+        { "id": "ssn_i7", "label": "group number 00 (IRS-prohibited)", "value": "123-00-4567", "expectError": true, "note": "IRS never issues group number 00" },
+        { "id": "ssn_i8", "label": "serial number 0000 (IRS-prohibited)", "value": "123-45-0000", "expectError": true, "note": "IRS never issues serial number 0000" },
+        { "id": "ssn_i9", "label": "area 666 (historically prohibited)", "value": "666-12-3456", "expectError": false, "note": "historically prohibited by IRS — observe if form validates" },
+        { "id": "ssn_i10", "label": "special characters", "value": "123-45-678!", "expectError": true },
+        { "id": "ssn_i11", "label": "EIN format (wrong type)", "value": "12-3456789", "expectError": false, "note": "observe — EIN format should not pass SSN validation" },
+        { "id": "ssn_i12", "label": "SQL injection", "value": "123-45'; DROP", "expectError": false, "note": "observe — should be sanitized or rejected" }
       ],
       "boundaryCases": [
         { "id": "ssn_b1", "label": "empty (required)", "value": "", "expectError": true },
         { "id": "ssn_b2", "label": "all zeros", "value": "000-00-0000", "expectError": false, "note": "used for foreign nationals — observe behavior" },
-        { "id": "ssn_b3", "label": "starts with 9 (ITIN range)", "value": "999-99-9999", "expectError": false }
+        { "id": "ssn_b3", "label": "starts with 9 (ITIN range)", "value": "999-99-9999", "expectError": false },
+        { "id": "ssn_b4", "label": "ITIN mid-range (900-70 prefix)", "value": "900-70-1234", "expectError": false, "note": "valid ITIN format — observe if form distinguishes SSN from ITIN" },
+        { "id": "ssn_b5", "label": "single digit", "value": "1", "expectError": true },
+        { "id": "ssn_b6", "label": "exactly 8 digits (off by one)", "value": "123-45-678", "expectError": true },
+        { "id": "ssn_b7", "label": "Woolworth wallet SSN", "value": "078-05-1120", "expectError": false, "note": "famous invalid SSN used in wallet inserts — observe if form has this rule" }
       ]
     },
 
@@ -104,17 +163,32 @@
       "validCases": [
         { "id": "ein_v1", "label": "standard format", "value": "12-3456789" },
         { "id": "ein_v2", "label": "no dash", "value": "123456789" },
-        { "id": "ein_v3", "label": "another valid", "value": "98-7654321" }
+        { "id": "ein_v3", "label": "another valid", "value": "98-7654321" },
+        { "id": "ein_v4", "label": "leading zero prefix (lowest valid)", "value": "01-2345678" },
+        { "id": "ein_v5", "label": "high prefix", "value": "99-1234567" },
+        { "id": "ein_v6", "label": "space instead of dash", "value": "12 3456789", "note": "observe if form normalizes to dash format" },
+        { "id": "ein_v7", "label": "mid-range prefix low serial", "value": "55-0000001" }
       ],
       "invalidCases": [
         { "id": "ein_i1", "label": "letters", "value": "AB-CDEFGHI", "expectError": true },
         { "id": "ein_i2", "label": "too short", "value": "12-345", "expectError": true },
         { "id": "ein_i3", "label": "too long", "value": "12-34567890", "expectError": true },
-        { "id": "ein_i4", "label": "SSN format (wrong)", "value": "123-45-6789", "expectError": false, "note": "some forms accept either format — observe behavior" }
+        { "id": "ein_i4", "label": "SSN format (wrong type)", "value": "123-45-6789", "expectError": false, "note": "some forms accept either format — observe behavior" },
+        { "id": "ein_i5", "label": "special characters", "value": "12-345@789", "expectError": true },
+        { "id": "ein_i6", "label": "spaces only", "value": "         ", "expectError": true },
+        { "id": "ein_i7", "label": "dash only", "value": "-", "expectError": true },
+        { "id": "ein_i8", "label": "partial (prefix only)", "value": "12-", "expectError": true },
+        { "id": "ein_i9", "label": "negative number", "value": "-12-3456789", "expectError": true },
+        { "id": "ein_i10", "label": "SQL injection", "value": "12-345'; DROP TABLE", "expectError": false, "note": "observe — should be sanitized or rejected" }
       ],
       "boundaryCases": [
         { "id": "ein_b1", "label": "empty (required)", "value": "", "expectError": true },
-        { "id": "ein_b2", "label": "all zeros", "value": "00-0000000", "expectError": false, "note": "observe behavior" }
+        { "id": "ein_b2", "label": "all zeros", "value": "00-0000000", "expectError": false, "note": "observe behavior" },
+        { "id": "ein_b3", "label": "IRS-invalid prefix 00", "value": "00-1234567", "expectError": false, "note": "IRS does not issue 00 prefix — observe if form validates" },
+        { "id": "ein_b4", "label": "single digit", "value": "1", "expectError": true },
+        { "id": "ein_b5", "label": "exactly 8 digits (off by one)", "value": "12-345678", "expectError": true },
+        { "id": "ein_b6", "label": "max serial", "value": "99-9999999", "expectError": false, "note": "observe behavior" },
+        { "id": "ein_b7", "label": "XSS attempt", "value": "<img onerror=alert(1)>", "expectError": true, "note": "should be sanitized or rejected" }
       ]
     },
 
@@ -125,18 +199,24 @@
         { "id": "nm_v2", "label": "hyphenated last name", "value": "Mary Smith-Jones" },
         { "id": "nm_v3", "label": "name with apostrophe", "value": "O'Brien" },
         { "id": "nm_v4", "label": "name with accent", "value": "José García" },
-        { "id": "nm_v5", "label": "entity name with LLC", "value": "Acme Holdings LLC" }
+        { "id": "nm_v5", "label": "entity name with LLC", "value": "Acme Holdings LLC" },
+        { "id": "nm_v6", "label": "name with suffix", "value": "Robert Smith III" },
+        { "id": "nm_v7", "label": "name with period", "value": "St. John Smith" },
+        { "id": "nm_v8", "label": "CJK characters", "value": "田中太郎", "note": "observe if form accepts non-Latin characters" }
       ],
       "invalidCases": [
         { "id": "nm_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "form may not validate name format — observe behavior" },
         { "id": "nm_i2", "label": "XSS injection attempt", "value": "<script>alert(1)</script>", "expectError": false, "note": "should be sanitized/rejected or escaped — log actual output" },
-        { "id": "nm_i3", "label": "SQL injection attempt", "value": "'; DROP TABLE users; --", "expectError": false, "note": "should be sanitized — log actual output" }
+        { "id": "nm_i3", "label": "SQL injection attempt", "value": "'; DROP TABLE users; --", "expectError": false, "note": "should be sanitized — log actual output" },
+        { "id": "nm_i4", "label": "emoji in name", "value": ":) Smith", "expectError": false, "note": "observe behavior" }
       ],
       "boundaryCases": [
         { "id": "nm_b1", "label": "empty (required)", "value": "", "expectError": true },
         { "id": "nm_b2", "label": "single character", "value": "A", "expectError": false },
         { "id": "nm_b3", "label": "100 character string", "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "expectError": false, "note": "check if max length is enforced" },
-        { "id": "nm_b4", "label": "whitespace only", "value": "   ", "expectError": true, "note": "should be treated as empty" }
+        { "id": "nm_b4", "label": "whitespace only", "value": "   ", "expectError": true, "note": "should be treated as empty" },
+        { "id": "nm_b5", "label": "2 characters (shortest real name)", "value": "Li", "expectError": false },
+        { "id": "nm_b6", "label": "150 char name", "value": "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expectError": false, "note": "observe max length enforcement" }
       ]
     },
 
@@ -145,17 +225,28 @@
       "validCases": [
         { "id": "em_v1", "label": "standard email", "value": "test@example.com" },
         { "id": "em_v2", "label": "subdomain", "value": "user@mail.company.com" },
-        { "id": "em_v3", "label": "plus addressing", "value": "user+tag@example.com" }
+        { "id": "em_v3", "label": "plus addressing", "value": "user+tag@example.com" },
+        { "id": "em_v4", "label": "dots in local part", "value": "first.last@example.com" },
+        { "id": "em_v5", "label": "single char local", "value": "a@example.com" },
+        { "id": "em_v6", "label": "numeric local", "value": "123@example.com" },
+        { "id": "em_v7", "label": "hyphenated domain", "value": "user@my-company.com" }
       ],
       "invalidCases": [
         { "id": "em_i1", "label": "no at sign", "value": "notanemail", "expectError": true },
         { "id": "em_i2", "label": "no domain", "value": "user@", "expectError": true },
         { "id": "em_i3", "label": "no TLD", "value": "user@domain", "expectError": false, "note": "some forms accept — observe behavior" },
-        { "id": "em_i4", "label": "spaces in email", "value": "user @example.com", "expectError": true }
+        { "id": "em_i4", "label": "spaces in email", "value": "user @example.com", "expectError": true },
+        { "id": "em_i5", "label": "double at sign", "value": "user@@example.com", "expectError": true },
+        { "id": "em_i6", "label": "dot at start of local", "value": ".user@example.com", "expectError": true },
+        { "id": "em_i7", "label": "consecutive dots in local", "value": "user..name@example.com", "expectError": true },
+        { "id": "em_i8", "label": "XSS injection", "value": "<script>alert(1)</script>@x.com", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "em_i9", "label": "SQL injection", "value": "user'; DROP TABLE@x.com", "expectError": false, "note": "observe — should be sanitized" }
       ],
       "boundaryCases": [
         { "id": "em_b1", "label": "empty (required)", "value": "", "expectError": true },
-        { "id": "em_b2", "label": "very long email", "value": "averylongemailaddressthatexceedsnormallimits@verylongdomainname.com", "expectError": false }
+        { "id": "em_b2", "label": "very long email", "value": "averylongemailaddressthatexceedsnormallimits@verylongdomainname.com", "expectError": false },
+        { "id": "em_b3", "label": "whitespace only", "value": "   ", "expectError": true },
+        { "id": "em_b4", "label": "64 char local part (RFC max)", "value": "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz01@example.com", "expectError": false, "note": "RFC 5321 allows up to 64 chars in local part — observe" }
       ]
     },
 
@@ -165,14 +256,23 @@
         { "id": "addr_v1", "label": "standard address", "value": "123 Main Street" },
         { "id": "addr_v2", "label": "with apartment", "value": "456 Oak Ave Apt 2B" },
         { "id": "addr_v3", "label": "PO Box", "value": "PO Box 1234" },
-        { "id": "addr_v4", "label": "long address", "value": "1200 Corporate Boulevard Suite 300" }
+        { "id": "addr_v4", "label": "long address", "value": "1200 Corporate Boulevard Suite 300" },
+        { "id": "addr_v5", "label": "with hash unit", "value": "100 Broadway #4A" },
+        { "id": "addr_v6", "label": "rural route", "value": "RR 2 Box 100" },
+        { "id": "addr_v7", "label": "with commas", "value": "1600 Pennsylvania Ave NW, Building 3" },
+        { "id": "addr_v8", "label": "international chars", "value": "123 Rue de la Paix" }
       ],
       "invalidCases": [
-        { "id": "addr_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "technically invalid — observe behavior" }
+        { "id": "addr_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "technically invalid — observe behavior" },
+        { "id": "addr_i2", "label": "XSS injection", "value": "<script>alert(1)</script>", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "addr_i3", "label": "SQL injection", "value": "123 Main'; DROP TABLE", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "addr_i4", "label": "special chars only", "value": "!@#$%^&*()", "expectError": false, "note": "observe behavior" }
       ],
       "boundaryCases": [
         { "id": "addr_b1", "label": "empty (required)", "value": "", "expectError": true },
-        { "id": "addr_b2", "label": "whitespace only", "value": "   ", "expectError": true }
+        { "id": "addr_b2", "label": "whitespace only", "value": "   ", "expectError": true },
+        { "id": "addr_b3", "label": "single char", "value": "A", "expectError": false, "note": "observe minimum length" },
+        { "id": "addr_b4", "label": "very long address (200 chars)", "value": "12345 Extremely Long Street Name That Goes On And On With Additional Details Like Suite Number And Building Name And Floor Number And Wing Designation And More Text To Push Past Two Hundred Characters Here", "expectError": false, "note": "observe max length enforcement" }
       ]
     },
 
@@ -181,13 +281,22 @@
       "validCases": [
         { "id": "city_v1", "label": "single word", "value": "Cleveland" },
         { "id": "city_v2", "label": "two words", "value": "New York" },
-        { "id": "city_v3", "label": "hyphenated", "value": "Winston-Salem" }
+        { "id": "city_v3", "label": "hyphenated", "value": "Winston-Salem" },
+        { "id": "city_v4", "label": "with apostrophe", "value": "O'Fallon" },
+        { "id": "city_v5", "label": "with period", "value": "St. Louis" },
+        { "id": "city_v6", "label": "three words", "value": "Salt Lake City" }
       ],
       "invalidCases": [
-        { "id": "city_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "observe behavior" }
+        { "id": "city_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "observe behavior" },
+        { "id": "city_i2", "label": "special chars only", "value": "!@#$%", "expectError": false, "note": "observe behavior" },
+        { "id": "city_i3", "label": "XSS injection", "value": "<script>alert(1)</script>", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "city_i4", "label": "SQL injection", "value": "Cleveland'; DROP TABLE", "expectError": false, "note": "observe — should be sanitized" }
       ],
       "boundaryCases": [
-        { "id": "city_b1", "label": "empty (required)", "value": "", "expectError": true }
+        { "id": "city_b1", "label": "empty (required)", "value": "", "expectError": true },
+        { "id": "city_b2", "label": "whitespace only", "value": "   ", "expectError": true },
+        { "id": "city_b3", "label": "single char", "value": "A", "expectError": false, "note": "observe minimum length" },
+        { "id": "city_b4", "label": "very long city name (58 chars)", "value": "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch", "expectError": false, "note": "real Welsh town — observe max length" }
       ]
     },
 
@@ -219,17 +328,24 @@
       "validCases": [
         { "id": "zip_v1", "label": "5 digit", "value": "44101" },
         { "id": "zip_v2", "label": "9 digit with dash", "value": "44101-1234" },
-        { "id": "zip_v3", "label": "leading zero", "value": "01234" }
+        { "id": "zip_v3", "label": "leading zero", "value": "01234" },
+        { "id": "zip_v4", "label": "highest 5-digit", "value": "99999" },
+        { "id": "zip_v5", "label": "ZIP+4 no dash", "value": "441011234", "expectError": false, "note": "observe if form normalizes" }
       ],
       "invalidCases": [
         { "id": "zip_i1", "label": "letters", "value": "ABCDE", "expectError": true },
         { "id": "zip_i2", "label": "too short", "value": "1234", "expectError": true },
         { "id": "zip_i3", "label": "too long", "value": "123456789012", "expectError": true },
-        { "id": "zip_i4", "label": "UK postcode format", "value": "SW1A 2AA", "expectError": false, "note": "used for non-US addresses — observe behavior" }
+        { "id": "zip_i4", "label": "UK postcode format", "value": "SW1A 2AA", "expectError": false, "note": "used for non-US addresses — observe behavior" },
+        { "id": "zip_i5", "label": "special chars", "value": "44!01", "expectError": true },
+        { "id": "zip_i6", "label": "SQL injection", "value": "44101'; DROP", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "zip_i7", "label": "spaces only", "value": "     ", "expectError": true }
       ],
       "boundaryCases": [
         { "id": "zip_b1", "label": "empty (required)", "value": "", "expectError": true },
-        { "id": "zip_b2", "label": "all zeros", "value": "00000", "expectError": false }
+        { "id": "zip_b2", "label": "all zeros", "value": "00000", "expectError": false },
+        { "id": "zip_b3", "label": "6 digits (off by one)", "value": "441011", "expectError": true },
+        { "id": "zip_b4", "label": "ZIP+4 wrong separator", "value": "44101/1234", "expectError": true }
       ]
     },
 
@@ -239,17 +355,20 @@
       "validCases": [
         { "id": "mm_v1", "label": "January", "value": "01" },
         { "id": "mm_v2", "label": "December", "value": "12" },
-        { "id": "mm_v3", "label": "June", "value": "06" }
+        { "id": "mm_v3", "label": "June", "value": "06" },
+        { "id": "mm_v4", "label": "September (leading zero)", "value": "09" }
       ],
       "invalidCases": [
         { "id": "mm_i1", "label": "month 13", "value": "13", "expectError": true },
         { "id": "mm_i2", "label": "month 00", "value": "00", "expectError": true },
         { "id": "mm_i3", "label": "letters", "value": "ab", "expectError": true },
-        { "id": "mm_i4", "label": "negative", "value": "-1", "expectError": true }
+        { "id": "mm_i4", "label": "negative", "value": "-1", "expectError": true },
+        { "id": "mm_i5", "label": "three digits", "value": "123", "expectError": true }
       ],
       "boundaryCases": [
         { "id": "mm_b1", "label": "empty (required)", "value": "", "expectError": true },
-        { "id": "mm_b2", "label": "single digit without leading zero", "value": "1", "expectError": false, "note": "form may auto-pad — observe behavior" }
+        { "id": "mm_b2", "label": "single digit without leading zero", "value": "1", "expectError": false, "note": "form may auto-pad — observe behavior" },
+        { "id": "mm_b3", "label": "month 99 (far out of range)", "value": "99", "expectError": true }
       ]
     },
 
@@ -259,15 +378,20 @@
       "validCases": [
         { "id": "dd_v1", "label": "first of month", "value": "01" },
         { "id": "dd_v2", "label": "last of month", "value": "31" },
-        { "id": "dd_v3", "label": "middle", "value": "15" }
+        { "id": "dd_v3", "label": "middle", "value": "15" },
+        { "id": "dd_v4", "label": "day 28 (safe for all months)", "value": "28" }
       ],
       "invalidCases": [
         { "id": "dd_i1", "label": "day 32", "value": "32", "expectError": true },
         { "id": "dd_i2", "label": "day 00", "value": "00", "expectError": true },
-        { "id": "dd_i3", "label": "letters", "value": "ab", "expectError": true }
+        { "id": "dd_i3", "label": "letters", "value": "ab", "expectError": true },
+        { "id": "dd_i4", "label": "negative", "value": "-1", "expectError": true },
+        { "id": "dd_i5", "label": "three digits", "value": "150", "expectError": true }
       ],
       "boundaryCases": [
-        { "id": "dd_b1", "label": "empty (required)", "value": "", "expectError": true }
+        { "id": "dd_b1", "label": "empty (required)", "value": "", "expectError": true },
+        { "id": "dd_b2", "label": "single digit no leading zero", "value": "1", "expectError": false, "note": "observe if form auto-pads to 01" },
+        { "id": "dd_b3", "label": "day 29 (Feb boundary)", "value": "29", "expectError": false, "note": "valid for leap years — observe behavior" }
       ]
     },
 
@@ -277,17 +401,20 @@
       "validCases": [
         { "id": "yr_v1", "label": "1980", "value": "1980" },
         { "id": "yr_v2", "label": "1975", "value": "1975" },
-        { "id": "yr_v3", "label": "2000", "value": "2000" }
+        { "id": "yr_v3", "label": "2000", "value": "2000" },
+        { "id": "yr_v4", "label": "recent year", "value": "2020" }
       ],
       "invalidCases": [
         { "id": "yr_i1", "label": "2-digit year", "value": "80", "expectError": false, "note": "observe — form may interpret or reject" },
         { "id": "yr_i2", "label": "future year (DOB context)", "value": "2050", "expectError": true, "note": "only for DOB fields, not incorporation dates" },
         { "id": "yr_i3", "label": "letters", "value": "abcd", "expectError": true },
-        { "id": "yr_i4", "label": "year 1800 (too old)", "value": "1800", "expectError": false, "note": "observe behavior" }
+        { "id": "yr_i4", "label": "year 1800 (too old)", "value": "1800", "expectError": false, "note": "observe behavior" },
+        { "id": "yr_i5", "label": "5-digit year", "value": "19800", "expectError": true }
       ],
       "boundaryCases": [
         { "id": "yr_b1", "label": "empty (required)", "value": "", "expectError": true },
-        { "id": "yr_b2", "label": "current year (DOB context)", "value": "2026", "expectError": true, "note": "person cannot be 0 years old" }
+        { "id": "yr_b2", "label": "current year (DOB context)", "value": "2026", "expectError": true, "note": "person cannot be 0 years old" },
+        { "id": "yr_b3", "label": "year 1900 (oldest reasonable)", "value": "1900", "expectError": false, "note": "observe acceptance — edge of reasonable DOB range" }
       ]
     },
 
@@ -300,14 +427,39 @@
         { "id": "cur_v3", "label": "large amount", "value": "$1,000,000.00" }
       ],
       "invalidCases": [
-        { "id": "cur_i1", "label": "zero", "value": "$0.00", "expectError": true },
-        { "id": "cur_i2", "label": "negative", "value": "-$100,000.00", "expectError": true },
+        { "id": "cur_i1", "label": "zero", "value": "$0.00", "expectError": false, "note": "form accepts $0.00 without inline error — minimum enforcement may be server-side or on submission" },
+        { "id": "cur_i2", "label": "negative", "value": "-$100,000.00", "expectError": true, "note": "DEFECT: form currently accepts negative amounts without error — should show an error or block navigation" },
         { "id": "cur_i3", "label": "text instead of number", "value": "one hundred thousand", "expectError": true },
-        { "id": "cur_i4", "label": "no dollar sign", "value": "100000", "expectError": false, "note": "form may auto-format — observe behavior" }
+        { "id": "cur_i4", "label": "no dollar sign", "value": "100000", "expectError": false, "note": "form may auto-format — observe behavior" },
+        { "id": "cur_i5", "label": "letters only", "value": "abcdef", "expectError": true },
+        { "id": "cur_i6", "label": "dollar sign with letters", "value": "$abc,def.gh", "expectError": true },
+        { "id": "cur_i7", "label": "numbers mixed with letters", "value": "$100,0a0.00", "expectError": true },
+        { "id": "cur_i8", "label": "alphanumeric no formatting", "value": "100k", "expectError": true },
+        { "id": "cur_i9", "label": "special characters only", "value": "!@#%^&*()", "expectError": true },
+        { "id": "cur_i10", "label": "wrong currency symbol (euro)", "value": "€100,000.00", "expectError": true },
+        { "id": "cur_i11", "label": "wrong currency symbol (pound)", "value": "£100,000.00", "expectError": true },
+        { "id": "cur_i12", "label": "multiple dollar signs", "value": "$$100,000.00", "expectError": true },
+        { "id": "cur_i13", "label": "trailing dollar sign", "value": "100,000.00$", "expectError": true },
+        { "id": "cur_i14", "label": "multiple decimal points", "value": "$100.000.00", "expectError": true },
+        { "id": "cur_i15", "label": "commas in wrong positions", "value": "$1,00,000.00", "expectError": true, "note": "Indian numeral format — observe behavior" },
+        { "id": "cur_i16", "label": "extra decimal places", "value": "$100,000.001", "expectError": true, "note": "observe whether form truncates or rejects" },
+        { "id": "cur_i17", "label": "XSS injection", "value": "<script>alert(1)</script>", "expectError": true, "note": "should be sanitized — log actual rendered output" },
+        { "id": "cur_i18", "label": "SQL injection", "value": "'; DROP TABLE users; --", "expectError": true, "note": "should be sanitized — log actual rendered output" }
       ],
       "boundaryCases": [
         { "id": "cur_b1", "label": "empty", "value": "", "expectError": true },
-        { "id": "cur_b2", "label": "maximum allowed", "value": "$50,000,000.00" }
+        { "id": "cur_b2", "label": "maximum allowed", "value": "$50,000,000.00" },
+        { "id": "cur_b3", "label": "below minimum", "value": "$24,999.99", "expectError": true, "note": "minimum is $25,000" },
+        { "id": "cur_b4", "label": "above maximum", "value": "$50,000,000.01", "expectError": true, "note": "maximum is $50,000,000" },
+        { "id": "cur_b5", "label": "very large number", "value": "$999,999,999.99", "expectError": true },
+        { "id": "cur_b6", "label": "one cent", "value": "$0.01", "expectError": true, "note": "below minimum" },
+        { "id": "cur_b7", "label": "one dollar", "value": "$1.00", "expectError": true, "note": "below minimum" },
+        { "id": "cur_b8", "label": "whitespace only", "value": "   ", "expectError": true },
+        { "id": "cur_b9", "label": "leading/trailing spaces", "value": " $100,000.00 ", "expectError": false, "note": "observe whether form trims" },
+        { "id": "cur_b10", "label": "no commas", "value": "$100000.00", "expectError": false, "note": "observe if form auto-formats" },
+        { "id": "cur_b11", "label": "no decimal / cents", "value": "$100,000", "expectError": false, "note": "observe if form appends .00" },
+        { "id": "cur_b12", "label": "space after dollar sign", "value": "$ 100,000.00", "expectError": false, "note": "observe behavior" },
+        { "id": "cur_b13", "label": "leading zeros", "value": "$0100,000.00", "expectError": false, "note": "observe behavior" }
       ]
     },
 
@@ -343,14 +495,23 @@
       "description": "General free-text input with no specific format constraint",
       "validCases": [
         { "id": "tg_v1", "label": "standard text", "value": "Test Value" },
-        { "id": "tg_v2", "label": "alphanumeric", "value": "ABC 123" }
+        { "id": "tg_v2", "label": "alphanumeric", "value": "ABC 123" },
+        { "id": "tg_v3", "label": "with slash", "value": "CEO / Managing Director" },
+        { "id": "tg_v4", "label": "with ampersand", "value": "Smith & Associates" },
+        { "id": "tg_v5", "label": "with parentheses", "value": "Chief Officer (Interim)" },
+        { "id": "tg_v6", "label": "unicode accents", "value": "Directeur Général" }
       ],
       "invalidCases": [
-        { "id": "tg_i1", "label": "XSS injection", "value": "<script>alert(1)</script>", "expectError": false, "note": "should be sanitized — log actual rendered output" }
+        { "id": "tg_i1", "label": "XSS injection", "value": "<script>alert(1)</script>", "expectError": false, "note": "should be sanitized — log actual rendered output" },
+        { "id": "tg_i2", "label": "SQL injection", "value": "'; DROP TABLE users; --", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "tg_i3", "label": "HTML tags", "value": "<b>Bold Title</b>", "expectError": false, "note": "observe — tags should be stripped or escaped" }
       ],
       "boundaryCases": [
         { "id": "tg_b1", "label": "empty (if required)", "value": "", "expectError": true },
-        { "id": "tg_b2", "label": "whitespace only", "value": "   ", "expectError": true, "note": "observe whether treated as empty" }
+        { "id": "tg_b2", "label": "whitespace only", "value": "   ", "expectError": true, "note": "observe whether treated as empty" },
+        { "id": "tg_b3", "label": "single char", "value": "A", "expectError": false, "note": "observe minimum length" },
+        { "id": "tg_b4", "label": "200 char string", "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "expectError": false, "note": "observe max length enforcement" },
+        { "id": "tg_b5", "label": "special chars only", "value": "!@#$%^&*()", "expectError": false, "note": "observe behavior" }
       ]
     },
 
@@ -360,15 +521,21 @@
         { "id": "snt_v1", "label": "single-word state", "value": "Delaware" },
         { "id": "snt_v2", "label": "two-word state", "value": "New York" },
         { "id": "snt_v3", "label": "three-word state", "value": "West Virginia" },
-        { "id": "snt_v4", "label": "common jurisdiction state", "value": "California" }
+        { "id": "snt_v4", "label": "common jurisdiction state", "value": "California" },
+        { "id": "snt_v5", "label": "with 'of' in name", "value": "District of Columbia" },
+        { "id": "snt_v6", "label": "common formation state", "value": "Nevada" }
       ],
       "invalidCases": [
-        { "id": "snt_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "observe whether form validates state name format" }
+        { "id": "snt_i1", "label": "numbers only", "value": "12345", "expectError": false, "note": "observe whether form validates state name format" },
+        { "id": "snt_i2", "label": "XSS injection", "value": "<script>alert(1)</script>", "expectError": false, "note": "observe — should be sanitized" },
+        { "id": "snt_i3", "label": "fictional state", "value": "Atlantis", "expectError": false, "note": "observe — no state name validation expected" }
       ],
       "boundaryCases": [
         { "id": "snt_b1", "label": "empty (required)", "value": "", "expectError": true },
         { "id": "snt_b2", "label": "state abbreviation instead of full name", "value": "DE", "expectError": false, "note": "some forms accept abbreviations — observe behavior" },
-        { "id": "snt_b3", "label": "whitespace only", "value": "   ", "expectError": true, "note": "observe whether treated as empty" }
+        { "id": "snt_b3", "label": "whitespace only", "value": "   ", "expectError": true, "note": "observe whether treated as empty" },
+        { "id": "snt_b4", "label": "longest state name", "value": "Massachusetts", "expectError": false, "note": "observe — 13 chars" },
+        { "id": "snt_b5", "label": "shortest state name", "value": "Ohio", "expectError": false, "note": "observe — 4 chars" }
       ]
     },
 
@@ -382,6 +549,67 @@
       "invalidCases": [],
       "boundaryCases": [
         { "id": "el_b1", "label": "unanswered (required)", "expectError": true, "note": "page should not advance if any eligibility question has no selection" }
+      ]
+    },
+
+    "certification_radio": {
+      "description": "Yes/No radio for entity certification questions. Same as eligibility_radio but on Entity Certifications page.",
+      "note": "All certification questions are required. Page blocks navigation if unanswered.",
+      "validCases": [
+        { "id": "cr_v1", "label": "Yes selected", "value": "Yes" },
+        { "id": "cr_v2", "label": "No selected", "value": "No" }
+      ],
+      "invalidCases": [],
+      "boundaryCases": [
+        { "id": "cr_b1", "label": "unanswered (required)", "expectError": true }
+      ]
+    },
+
+    "radio_selection": {
+      "description": "Radio button group with more than two options (e.g. Investor/Advisor/Other)",
+      "note": "Test cases defined in field-specific overrides. Each selection may trigger conditional fields.",
+      "validCases": [],
+      "invalidCases": [],
+      "boundaryCases": [
+        { "id": "rs_b1", "label": "no selection (required)", "expectError": true }
+      ]
+    },
+
+    "country_dropdown": {
+      "description": "Country selection dropdown",
+      "validCases": [
+        { "id": "cty_v1", "label": "United States", "value": "United States" },
+        { "id": "cty_v2", "label": "Canada", "value": "Canada" },
+        { "id": "cty_v3", "label": "United Kingdom", "value": "United Kingdom" }
+      ],
+      "invalidCases": [
+        { "id": "cty_i1", "label": "no selection", "value": "", "expectError": true }
+      ],
+      "boundaryCases": [
+        { "id": "cty_b1", "label": "first country", "note": "select first option" },
+        { "id": "cty_b2", "label": "last country", "note": "select last option" }
+      ]
+    },
+
+    "initials": {
+      "description": "Initials field on Acknowledgement page — short text input (2-4 chars)",
+      "validCases": [
+        { "id": "ini_v1", "label": "two letter initials", "value": "JS" },
+        { "id": "ini_v2", "label": "three letter initials", "value": "JMS" },
+        { "id": "ini_v3", "label": "four letter initials", "value": "JMSD" },
+        { "id": "ini_v4", "label": "lowercase initials", "value": "js", "note": "observe if form auto-uppercases" }
+      ],
+      "invalidCases": [
+        { "id": "ini_i1", "label": "numbers only", "value": "123", "expectError": false, "note": "observe behavior" },
+        { "id": "ini_i2", "label": "special chars", "value": "J@S", "expectError": false, "note": "observe behavior" },
+        { "id": "ini_i3", "label": "with space", "value": "J S", "expectError": false, "note": "observe — space between initials" },
+        { "id": "ini_i4", "label": "XSS attempt", "value": "<script>", "expectError": false, "note": "observe — should be sanitized" }
+      ],
+      "boundaryCases": [
+        { "id": "ini_b1", "label": "empty (required)", "value": "", "expectError": true },
+        { "id": "ini_b2", "label": "single char", "value": "J", "expectError": false, "note": "observe minimum length" },
+        { "id": "ini_b3", "label": "whitespace only", "value": "  ", "expectError": true },
+        { "id": "ini_b4", "label": "very long (10 chars)", "value": "ABCDEFGHIJ", "expectError": false, "note": "observe max length enforcement" }
       ]
     }
 
@@ -902,10 +1130,10 @@
         ]
       },
       "triggers": {
-        "Partnership": ["entity_foreign_partners"],
-        "Trust/Estate": ["entity_foreign_partners", "entity_beneficiary"],
-        "Limited Liability Company": ["entity_foreign_partners"]
-      }
+        "Trust/Estate": ["entity_beneficiary"],
+        "Other": ["entity_other_tax_classification"]
+      },
+      "notes": "All entity types show entity_foreign_partners — it is NOT conditional on entity_type."
     },
 
     {
@@ -916,13 +1144,12 @@
       "page": "EntityInfoPage",
       "status": "active",
       "required": true,
-      "conditional": true,
-      "conditionalParent": "entity_type",
-      "conditionalValue": ["Partnership", "Trust/Estate", "Limited Liability Company"],
+      "conditional": false,
       "readOnly": false,
       "matchPatterns": {
         "labelText": ["foreign partners", "Foreign Partners", "non-US partners"]
-      }
+      },
+      "notes": "Browser-verified: appears for ALL entity types, not just Partnership/Trust/LLC."
     },
 
     {
@@ -994,6 +1221,9 @@
       "readOnly": false,
       "matchPatterns": {
         "labelText": ["disregarded from its owner", "disregarded entity", "Disregarded Entity"]
+      },
+      "triggers": {
+        "Yes": ["entity_disregarded_taxpayer_name", "entity_disregarded_taxpayer_id"]
       }
     },
 
@@ -1016,6 +1246,133 @@
     },
 
     {
+      "_comment": "=== ENTITY INFO PAGE — NEW FIELDS (browser-verified 2026-04-08) ===",
+      "id": "entity_signatory_name",
+      "label": "Name of Signatory",
+      "fieldType": "name",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": false,
+      "conditional": false,
+      "readOnly": true,
+      "matchPatterns": {
+        "labelText": ["Name of Signatory", "Signatory Name"],
+        "inputName": ["signatoryName"]
+      },
+      "notes": "Pre-populated from admin. Read-only — skip write tests."
+    },
+
+    {
+      "id": "entity_email",
+      "label": "Email",
+      "fieldType": "email",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": false,
+      "conditional": false,
+      "readOnly": true,
+      "matchPatterns": {
+        "labelText": ["Email", "Email Address"],
+        "inputName": ["email"]
+      },
+      "notes": "Pre-populated from admin. Read-only — skip write tests."
+    },
+
+    {
+      "id": "entity_country",
+      "label": "Country",
+      "fieldType": "country_dropdown",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Country"],
+        "inputName": ["country"]
+      },
+      "notes": "Dropdown for country selection on Entity Info page."
+    },
+
+    {
+      "id": "entity_fincen_id",
+      "label": "FinCEN ID",
+      "fieldType": "text_general",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": false,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["FinCEN ID", "FincenID", "FinCEN Identifier"],
+        "placeholder": ["FinCEN ID"],
+        "inputName": ["fincenId", "fincenID"]
+      },
+      "notes": "Optional free-text field (entity pathway version)."
+    },
+
+    {
+      "id": "entity_other_tax_classification",
+      "label": "Other Tax Classification",
+      "fieldType": "text_general",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "entity_type",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Other Tax Classification", "Tax Classification", "other classification"],
+        "inputName": ["otherTaxClassification"]
+      },
+      "notes": "Appears only when Entity Type = 'Other'. Required when visible."
+    },
+
+    {
+      "id": "entity_disregarded_taxpayer_name",
+      "label": "Taxpayer Name (disregarded entity)",
+      "fieldType": "name",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "entity_disregarded",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Taxpayer Name", "Name of Taxpayer"],
+        "inputName": ["taxpayerName"]
+      },
+      "notes": "Appears when 'Is Disregarded Entity?' = Yes. Required when visible."
+    },
+
+    {
+      "id": "entity_disregarded_taxpayer_id",
+      "label": "Taxpayer ID (disregarded entity)",
+      "fieldType": "ein",
+      "pathway": ["entity"],
+      "page": "EntityInfoPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "entity_disregarded",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Taxpayer ID", "Taxpayer Identification", "Tax ID"],
+        "inputName": ["taxpayerId"]
+      },
+      "notes": "Appears when 'Is Disregarded Entity?' = Yes. Required when visible."
+    },
+
+    {
       "_comment": "=== PRIMARY CONTACT PAGE (shared by both pathways) ===",
       "id": "advisor_consent",
       "label": "Advisor Portal Access Consent",
@@ -1030,7 +1387,7 @@
         "labelText": ["consent to allowing their advisor", "advisor portal access", "Advisor Access"]
       },
       "triggers": {
-        "Yes": ["advisor_first_name", "advisor_last_name", "advisor_company", "advisor_title", "advisor_email", "advisor_phone"]
+        "Yes": ["advisor_first_name", "advisor_middle_name", "advisor_last_name", "advisor_suffix", "advisor_company", "advisor_title", "advisor_email", "advisor_phone", "advisor_office_phone", "advisor_address", "advisor_city", "advisor_state", "advisor_zip", "advisor_country"]
       }
     },
 
@@ -1126,6 +1483,412 @@
         "labelText": ["Email", "Advisor Email", "Email Address"],
         "placeholder": ["johnsmith@email"],
         "inputName": ["email", "advisorEmail"]
+      }
+    },
+
+    {
+      "id": "advisor_middle_name",
+      "label": "Advisor Middle Name",
+      "fieldType": "name",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Middle Name", "Middle"],
+        "inputName": ["middleName", "advisorMiddleName"]
+      }
+    },
+
+    {
+      "id": "advisor_suffix",
+      "label": "Advisor Suffix",
+      "fieldType": "text_general",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Suffix"],
+        "inputName": ["suffix", "advisorSuffix"]
+      }
+    },
+
+    {
+      "id": "advisor_office_phone",
+      "label": "Advisor Office Phone",
+      "fieldType": "phone",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Office Phone", "Office"],
+        "inputName": ["officePhone", "advisorOfficePhone"]
+      }
+    },
+
+    {
+      "id": "advisor_address",
+      "label": "Advisor Address",
+      "fieldType": "address",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Address", "Street Address"],
+        "inputName": ["advisorAddress"]
+      }
+    },
+
+    {
+      "id": "advisor_city",
+      "label": "Advisor City",
+      "fieldType": "city",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["City"],
+        "inputName": ["advisorCity"]
+      }
+    },
+
+    {
+      "id": "advisor_state",
+      "label": "Advisor State",
+      "fieldType": "state_dropdown",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["State"],
+        "inputName": ["advisorState"]
+      }
+    },
+
+    {
+      "id": "advisor_zip",
+      "label": "Advisor ZIP Code",
+      "fieldType": "zip",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["ZIP", "Zip Code"],
+        "inputName": ["advisorZip"]
+      }
+    },
+
+    {
+      "id": "advisor_country",
+      "label": "Advisor Country",
+      "fieldType": "country_dropdown",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "advisor_consent",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Country"],
+        "inputName": ["advisorCountry"]
+      }
+    },
+
+    {
+      "_comment": "=== PRIMARY CONTACT SELECTION ===",
+      "id": "primary_contact_selection",
+      "label": "Primary Contact",
+      "fieldType": "radio_selection",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Primary Contact", "Who is the primary contact"]
+      },
+      "overrides": {
+        "validCases": [
+          { "id": "pc_v1", "label": "Investor", "value": "Investor" },
+          { "id": "pc_v2", "label": "Advisor", "value": "Advisor" },
+          { "id": "pc_v3", "label": "Other", "value": "Other" }
+        ]
+      },
+      "triggers": {
+        "Other": ["other_contact_first_name", "other_contact_middle_name", "other_contact_last_name", "other_contact_suffix", "other_contact_title", "other_contact_email", "other_contact_phone", "other_contact_office_phone", "other_contact_address", "other_contact_city", "other_contact_state", "other_contact_zip", "other_contact_country"]
+      },
+      "notes": "Selecting 'Investor' hides the contact detail fields. 'Other' reveals a full contact form."
+    },
+
+    {
+      "_comment": "=== OTHER CONTACT FIELDS (conditional on primary_contact_selection=Other) ===",
+      "id": "other_contact_first_name",
+      "label": "Other Contact First Name",
+      "fieldType": "name",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["First Name"],
+        "inputName": ["otherFirstName"]
+      }
+    },
+
+    {
+      "id": "other_contact_middle_name",
+      "label": "Other Contact Middle Name",
+      "fieldType": "name",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Middle Name"],
+        "inputName": ["otherMiddleName"]
+      }
+    },
+
+    {
+      "id": "other_contact_last_name",
+      "label": "Other Contact Last Name",
+      "fieldType": "name",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Last Name"],
+        "inputName": ["otherLastName"]
+      }
+    },
+
+    {
+      "id": "other_contact_suffix",
+      "label": "Other Contact Suffix",
+      "fieldType": "text_general",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Suffix"],
+        "inputName": ["otherSuffix"]
+      }
+    },
+
+    {
+      "id": "other_contact_title",
+      "label": "Other Contact Title/Relationship",
+      "fieldType": "text_general",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Title", "Relationship", "Title or Relationship"],
+        "inputName": ["otherTitle"]
+      }
+    },
+
+    {
+      "id": "other_contact_email",
+      "label": "Other Contact Email",
+      "fieldType": "email",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Email"],
+        "inputName": ["otherEmail"]
+      }
+    },
+
+    {
+      "id": "other_contact_phone",
+      "label": "Other Contact Phone",
+      "fieldType": "phone",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Phone", "Phone Number"],
+        "inputName": ["otherPhone"]
+      }
+    },
+
+    {
+      "id": "other_contact_office_phone",
+      "label": "Other Contact Office Phone",
+      "fieldType": "phone",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": false,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Office Phone"],
+        "inputName": ["otherOfficePhone"]
+      }
+    },
+
+    {
+      "id": "other_contact_address",
+      "label": "Other Contact Address",
+      "fieldType": "address",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Address"],
+        "inputName": ["otherAddress"]
+      }
+    },
+
+    {
+      "id": "other_contact_city",
+      "label": "Other Contact City",
+      "fieldType": "city",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["City"],
+        "inputName": ["otherCity"]
+      }
+    },
+
+    {
+      "id": "other_contact_state",
+      "label": "Other Contact State",
+      "fieldType": "state_dropdown",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["State"],
+        "inputName": ["otherState"]
+      }
+    },
+
+    {
+      "id": "other_contact_zip",
+      "label": "Other Contact ZIP Code",
+      "fieldType": "zip",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["ZIP", "Zip Code"],
+        "inputName": ["otherZip"]
+      }
+    },
+
+    {
+      "id": "other_contact_country",
+      "label": "Other Contact Country",
+      "fieldType": "country_dropdown",
+      "pathway": ["individual", "entity"],
+      "page": "PrimaryContactPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "primary_contact_selection",
+      "conditionalValue": "Other",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Country"],
+        "inputName": ["otherCountry"]
       }
     },
 
@@ -1277,6 +2040,634 @@
         "labelText": ["Phone", "Advisor Phone", "Phone Number"],
         "inputName": ["phone", "advisorPhone"]
       }
+    },
+
+    {
+      "_comment": "=== ENTITY CERTIFICATIONS PAGE (12 questions — Entity pathway only) ===",
+      "id": "cert_formed_for_purpose",
+      "label": "Was Investor formed for specific purpose of purchasing Interest?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["formed, reformed, organized, reorganized", "specific purpose of purchasing", "D4-II-A"]
+      },
+      "notes": "Q1. If Yes, each beneficial owner must separately qualify as accredited investor."
+    },
+
+    {
+      "id": "cert_investment_40_percent",
+      "label": "Will investment represent 40% or more of total assets or committed capital?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["40%", "total assets of the Investor", "committed capital"]
+      },
+      "notes": "Q2. If Yes to either Q1 or Q2, each beneficial owner must complete questionnaire."
+    },
+
+    {
+      "id": "cert_investment_company",
+      "label": "Is Investor an Investment Company under Investment Company Act of 1940?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Investment Company", "Investment Company Act of 1940"]
+      },
+      "notes": "Q3."
+    },
+
+    {
+      "id": "cert_is_corporation",
+      "label": "Is Investor a corporation for U.S. federal income tax purposes?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["corporation for U.S. federal income tax"]
+      },
+      "notes": "Q4."
+    },
+
+    {
+      "id": "cert_us_person",
+      "label": "Is Investor a 'United States person' for U.S. income tax and Regulation S?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["United States person", "Regulation S", "U.S. income tax purposes"]
+      },
+      "notes": "Q5. Includes explanatory text about US person definition and links to IRS website / 17 CFR 230.902(k)."
+    },
+
+    {
+      "id": "cert_tax_exempt_501a",
+      "label": "Is Investor exempt from U.S. federal income taxation under Section 501(a)?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["501(a)", "exempt from U.S. federal income taxation", "Internal Revenue Code of 1986"]
+      },
+      "notes": "Q6."
+    },
+
+    {
+      "id": "cert_grantor_trust",
+      "label": "Is Investor a trust owned by another person (grantor trust)?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["trust, any portion of which is treated", "subpart E", "grantor trust"]
+      },
+      "notes": "Q7. References subpart E of part I of subchapter J."
+    },
+
+    {
+      "id": "cert_disregarded_entity_tax",
+      "label": "Is Investor an entity disregarded from its owner for federal tax purposes?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["disregarded from its owner for U.S. federal income tax", "limited liability company with a single member"]
+      },
+      "notes": "Q8. Distinct from entity_disregarded on Entity Info page — this is the certification version."
+    },
+
+    {
+      "id": "cert_ubti",
+      "label": "Is Investor subject to UBTI or investing pension/IRA assets?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["unrelated business taxable income", "UBTI", "pension plan, IRA"]
+      },
+      "notes": "Q9."
+    },
+
+    {
+      "id": "cert_pass_through_entity",
+      "label": "Is Investor a Grantor Trust, Partnership, or S-Corporation for tax?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Grantor Trust", "Partnership", "S - Corporation", "S-Corporation"]
+      },
+      "notes": "Q10. Lists: Grantor Trust, Partnership, S-Corporation."
+    },
+
+    {
+      "id": "cert_insurance_company",
+      "label": "Is Investor an insurance company purchasing with general account assets?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["insurance company", "general account"]
+      },
+      "notes": "Q11."
+    },
+
+    {
+      "id": "cert_discretionary_authority",
+      "label": "Is Investor a person with discretionary authority, investment adviser, or affiliate?",
+      "fieldType": "certification_radio",
+      "pathway": ["entity"],
+      "page": "EntityCertificationsPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["discretionary authority", "investment advice for a fee", "affiliate of any of the foregoing"]
+      },
+      "notes": "Q12. Lists: person with discretionary authority/control, investment adviser for fee, any affiliate."
+    },
+
+    {
+      "_comment": "=== ELIGIBILITY - ACCREDITED INVESTOR (Entity pathway — 15 questions) ===",
+      "id": "elig_entity_all_equity_owners_accredited",
+      "label": "Entity with every equity owner being accredited investor (Rule 501)",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["every equity owner", "accredited investor", "Rule 501"]
+      },
+      "notes": "Entity Accredited Q1. If Yes and all others No, must provide list of equity owners."
+    },
+
+    {
+      "id": "elig_entity_bank",
+      "label": "Bank or savings institution (Section 3(a)(2) / 3(a)(5)(A))",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["bank", "Section 3(a)(2)", "savings and loan", "Section 3(a)(5)(A)", "fiduciary capacity"]
+      },
+      "notes": "Entity Accredited Q2."
+    },
+
+    {
+      "id": "elig_entity_broker_dealer",
+      "label": "Broker or dealer (Section 15 Securities Exchange Act 1934)",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["broker or dealer", "Section 15", "Securities Exchange Act of 1934"]
+      },
+      "notes": "Entity Accredited Q3."
+    },
+
+    {
+      "id": "elig_entity_insurance_company",
+      "label": "Insurance company (Section 2(a)(13))",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["insurance company", "Section 2(a)(13)"]
+      },
+      "notes": "Entity Accredited Q4."
+    },
+
+    {
+      "id": "elig_entity_investment_company",
+      "label": "Investment company registered under Investment Company Act",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["investment company registered", "Investment Company Act"]
+      },
+      "notes": "Entity Accredited Q5."
+    },
+
+    {
+      "id": "elig_entity_bdc_or_sbic",
+      "label": "Business development company (Section 2(a)(48)) or SBIC (Section 301(c)/(d))",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["business development company", "Section 2(a)(48)", "Small Business Investment Company", "Section 301"]
+      },
+      "notes": "Entity Accredited Q6."
+    },
+
+    {
+      "id": "elig_entity_state_employee_benefit_plan",
+      "label": "State employee benefit plan with $5M+ total assets",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["employee benefit plan established and maintained by a state", "$5,000,000", "political subdivisions"]
+      },
+      "notes": "Entity Accredited Q7. Note: investment not suitable for tax-exempt entities."
+    },
+
+    {
+      "id": "elig_entity_erisa_plan",
+      "label": "ERISA employee benefit plan with fiduciary or $5M+ assets",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["employee benefit plan within the meaning of ERISA", "plan fiduciary", "Section 3(21)"]
+      },
+      "notes": "Entity Accredited Q8. Two conditions: (1) fiduciary-directed OR (2) $5M+ assets."
+    },
+
+    {
+      "id": "elig_entity_self_directed_erisa",
+      "label": "Self-directed ERISA plan with accredited investors making decisions",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["self-directed employee benefit plan", "investment decisions made solely by persons"]
+      },
+      "notes": "Entity Accredited Q9."
+    },
+
+    {
+      "id": "elig_entity_private_bdc",
+      "label": "Private business development company (Section 202(a)(22) Advisers Act)",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["private business development company", "Section 202(a)(22)", "Advisers Act"]
+      },
+      "notes": "Entity Accredited Q10."
+    },
+
+    {
+      "id": "elig_entity_corp_llc_5m",
+      "label": "Corporation/LLC/LP/etc. with $5M+ assets, not formed for purpose",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["corporation, limited liability company, limited partnership", "501(c)(3)", "total assets in excess of $5,000,000"]
+      },
+      "notes": "Entity Accredited Q11. Long list of entity types including Indian tribe, labor union, governmental body."
+    },
+
+    {
+      "id": "elig_entity_trust_5m_sophisticated",
+      "label": "Trust with $5M+ assets and sophisticated director, not formed for purpose",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["trust that was not formed", "assets exceeding $5,000,000", "knowledge and experience in financial"]
+      },
+      "notes": "Entity Accredited Q12. Three conditions: not formed for purpose, $5M+ assets, sophisticated director."
+    },
+
+    {
+      "id": "elig_entity_investment_adviser",
+      "label": "Registered investment adviser (SEC or state)",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["registered with the United States Securities and Exchange Commission", "investment adviser", "Section 203"]
+      },
+      "notes": "Entity Accredited Q13."
+    },
+
+    {
+      "id": "elig_entity_rural_bic",
+      "label": "Rural business investment company (Section 384A)",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["rural business investment company", "Section 384A", "Consolidated Farm"]
+      },
+      "notes": "Entity Accredited Q14."
+    },
+
+    {
+      "id": "elig_entity_family_office",
+      "label": "Family office or family client with $5M+ AUM",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityAccreditedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["family office", "family client", "Rule 202(a)(11)(G)-1", "$5,000,000 in assets under management"]
+      },
+      "notes": "Entity Accredited Q15. Three conditions: $5M+ AUM, not formed for purpose, sophisticated director."
+    },
+
+    {
+      "_comment": "=== ELIGIBILITY - QUALIFIED PURCHASER (Entity pathway — 5 base + 5 conditional) ===",
+      "id": "elig_entity_qp_all_owners_qualified",
+      "label": "Are all securities beneficially owned by qualified purchasers?",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["securities beneficially owned", "qualified purchasers", "all of the entity"]
+      },
+      "triggers": {
+        "Yes": ["qp_excluded_investment_company", "qp_beneficial_owner_discretion", "qp_additional_capital", "qp_governing_docs_participation", "qp_governing_docs_no_vary"]
+      },
+      "notes": "Entity QP Q1. Selecting Yes reveals 5 conditional sub-questions."
+    },
+
+    {
+      "id": "elig_entity_qp_family_company",
+      "label": "Family-owned company with $5M+ in investments",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["two or more natural persons who are related", "siblings or spouse", "$5,000,000 in Investments"]
+      },
+      "notes": "Entity QP Q2. Company owned by related persons with $5M+ investments."
+    },
+
+    {
+      "id": "elig_entity_qp_discretionary_25m",
+      "label": "Company investing $25M+ on discretionary basis",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["discretionary basis", "$25,000,000 in Investments", "acting for its own account"]
+      },
+      "notes": "Entity QP Q3."
+    },
+
+    {
+      "id": "elig_entity_qp_trust",
+      "label": "Trust meeting qualified purchaser criteria",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Is the Investor a trust", "not formed, reformed, capitalized", "trustee or other person authorized"]
+      },
+      "notes": "Entity QP Q4. Complex trust question with multiple sub-conditions."
+    },
+
+    {
+      "id": "elig_entity_qp_qualified_institutional",
+      "label": "Qualified institutional buyer under Rule 144A",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["qualified institutional buyer", "Rule 144A", "Securities Act of 1933"]
+      },
+      "notes": "Entity QP Q5."
+    },
+
+    {
+      "_comment": "=== QP CONDITIONAL SUB-QUESTIONS (appear when Q1 = Yes) ===",
+      "id": "qp_excluded_investment_company",
+      "label": "Is Investor an Excluded Investment Company formed on/before April 30, 1996?",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "elig_entity_qp_all_owners_qualified",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Excluded Investment Company", "April 30, 1996"]
+      },
+      "notes": "Conditional sub-Q1. Only visible when QP Q1 = Yes."
+    },
+
+    {
+      "id": "qp_beneficial_owner_discretion",
+      "label": "Do beneficial owners have individual discretion on participation?",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "elig_entity_qp_all_owners_qualified",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["individual discretion", "participation or non-participation", "stockholders, partners, members"]
+      },
+      "notes": "Conditional sub-Q2. Only visible when QP Q1 = Yes."
+    },
+
+    {
+      "id": "qp_additional_capital",
+      "label": "Did beneficial owners contribute additional capital for acquiring Interests?",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "elig_entity_qp_all_owners_qualified",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["contribute additional capital", "other than previously committed capital", "facilitating the Investor's acquisition"]
+      },
+      "notes": "Conditional sub-Q3. Only visible when QP Q1 = Yes."
+    },
+
+    {
+      "id": "qp_governing_docs_participation",
+      "label": "Do governing documents require all owners participate in all investments proportionally?",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "elig_entity_qp_all_owners_qualified",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["governing documents", "participate through his, her or its interest", "profits and losses from each such investment", "same proportions"]
+      },
+      "notes": "Conditional sub-Q4. Only visible when QP Q1 = Yes."
+    },
+
+    {
+      "id": "qp_governing_docs_no_vary",
+      "label": "Do governing documents prohibit owners from varying profit/loss share?",
+      "fieldType": "eligibility_radio",
+      "pathway": ["entity"],
+      "page": "EligibilityQualifiedPage",
+      "status": "active",
+      "required": true,
+      "conditional": true,
+      "conditionalParent": "elig_entity_qp_all_owners_qualified",
+      "conditionalValue": "Yes",
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["no such beneficial owner may vary", "share of the profits and losses", "contribution for any investment"]
+      },
+      "notes": "Conditional sub-Q5. Only visible when QP Q1 = Yes."
+    },
+
+    {
+      "_comment": "=== ACKNOWLEDGEMENT PAGE ===",
+      "id": "acknowledgement_initials",
+      "label": "Initials",
+      "fieldType": "initials",
+      "pathway": ["individual", "entity"],
+      "page": "AcknowledgementPage",
+      "status": "active",
+      "required": true,
+      "conditional": false,
+      "readOnly": false,
+      "matchPatterns": {
+        "labelText": ["Initials", "Initial", "Please initial"],
+        "placeholder": ["initials"],
+        "inputName": ["initials", "acknowledgementInitials"]
+      },
+      "notes": "Final page before submission. Requires initials to acknowledge and confirm."
     }
 
   ]

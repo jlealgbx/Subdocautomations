@@ -48,11 +48,11 @@ test.describe('Individual E2E Happy Path @e2e @smoke', () => {
     await eligibilityPage.clickNext();
 
     // Step 6: Summary Review - verify we reached this page
-    await expect(eligibilityPage.page.locator('text=Summary Review')).toBeVisible();
+    await expect(eligibilityPage.page.getByRole('heading', { level: 2 }).first()).toContainText('Summary Review');
 
     // Step 7: Navigate to Acknowledgement
     await eligibilityPage.navigateToPage('Acknowledgement');
-    await expect(eligibilityPage.page.locator('text=Acknowledgement')).toBeVisible();
+    await expect(eligibilityPage.page.getByRole('heading', { level: 2 }).first()).toContainText('Acknowledgement');
 
     console.log('Individual happy path (no trust) completed successfully');
   });
@@ -92,7 +92,7 @@ test.describe('Individual E2E Happy Path @e2e @smoke', () => {
     await eligibilityPage.clickNext();
 
     // Verify Summary Review reached
-    await expect(eligibilityPage.page.locator('text=Summary Review')).toBeVisible();
+    await expect(eligibilityPage.page.getByRole('heading', { level: 2 }).first()).toContainText('Summary Review');
 
     console.log('Individual happy path (with trust) completed successfully');
   });

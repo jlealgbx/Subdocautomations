@@ -20,10 +20,9 @@ export class InvestmentTypePage extends BasePage {
 
   constructor(page: any) {
     super(page);
-    // SmartIQ radio buttons: target by nearby label text
-    this.individualRadio = page.locator('input[type="radio"]').locator('xpath=ancestor::*[contains(., "Individual")][1]//input[@type="radio"]').first();
-    this.entityRadio = page.locator('input[type="radio"]').locator('xpath=ancestor::*[contains(., "Entity")][1]//input[@type="radio"]').first();
-    this.commitmentAmountInput = page.locator('input[placeholder*="$100,000"]');
+    this.individualRadio = page.getByRole('radio', { name: /^Individual/ });
+    this.entityRadio = page.getByRole('radio', { name: /^Entity/ });
+    this.commitmentAmountInput = page.getByRole('textbox', { name: 'Commitment Amount' });
   }
 
   async verifyPage(): Promise<void> {
@@ -36,15 +35,12 @@ export class InvestmentTypePage extends BasePage {
    * This is the MOST CRITICAL interaction - it changes the entire form.
    */
   async selectPathway(pathway: InvestorPathway): Promise<void> {
-    // Click the radio label text which SmartIQ associates with the radio input
-    const label = this.page.locator(`text=${pathway}`).first();
-    await label.click();
+    const radio = pathway === 'Individual' ? this.individualRadio : this.entityRadio;
+    await radio.click({ force: true });
 
-    // Wait for SmartIQ to AJAX-update the sidebar navigation
     await this.page.waitForLoadState('networkidle');
-    await this.page.waitForTimeout(1500); // SmartIQ rendering delay
+    await this.page.waitForTimeout(2000);
 
-    // Verify the sidebar updated correctly
     if (pathway === 'Individual') {
       await expect(this.page.locator('text=Investor Information')).toBeVisible();
       await expect(this.page.locator('text=Investor Eligibility')).toBeVisible();

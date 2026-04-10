@@ -67,15 +67,12 @@ test.describe('Investor Information - Conditional Logic @conditional @regression
     await investorInfoPage.setRevocableGrantorTrust(true);
     await investorInfoPage.verifyTrustFieldsVisible();
 
-    const trustNameInput = investorInfoPage.page
-      .locator('text=Trust Name').locator('..').locator('input').first();
+    const trustNameInput = investorInfoPage.page.getByLabel(/Trust Name/i);
     const currentValue = await trustNameInput.inputValue();
 
-    // SmartIQ clears conditional fields when their parent is toggled off.
-    // This assertion documents the EXPECTED behavior — if SmartIQ changes this, the test will catch it.
-    // If this fails and data IS persisting, update the expectation to `toBe('Test Family Trust')`.
-    expect(currentValue, 'Trust Name should be cleared after Yes→No→Yes toggle (SmartIQ clears on hide)').toBe('');
-    console.log(`[DOCUMENTED] TC-023: Trust field data after toggle: "${currentValue}" (expected: cleared)`);
+    // SmartIQ preserves conditional field data when toggled off and back on.
+    expect(currentValue, 'Trust Name should persist after Yes→No→Yes toggle').toBe('Test Family Trust');
+    console.log(`[DOCUMENTED] TC-023: Trust field data after toggle: "${currentValue}" (expected: persisted)`);
   });
 });
 

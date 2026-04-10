@@ -13,7 +13,7 @@ test.describe('Pathway Switching @conditional @regression', () => {
     await loginAndNavigateToInvestmentType(loginPage, welcomePage, accessCode);
   });
 
-  test('TC-110: Switch from Individual to Entity mid-form', async ({
+  test('TC-120: Switch from Individual to Entity mid-form', async ({
     investmentTypePage,
     investorInfoPage,
   }) => {
@@ -39,7 +39,7 @@ test.describe('Pathway Switching @conditional @regression', () => {
     expect(currentPage).toContain('Entity Information');
   });
 
-  test('TC-115: Commitment Amount persists after pathway switch', async ({
+  test('TC-121: Commitment Amount persists after pathway switch', async ({
     investmentTypePage,
   }) => {
     // Enter amount with Individual selected

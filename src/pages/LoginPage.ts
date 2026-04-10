@@ -15,7 +15,7 @@ export class LoginPage {
   constructor(page: Page) {
     this.page = page;
     this.accessCodeInput = page.locator('input[type="password"]');
-    this.loginButton = page.locator('button:has-text("Login")');
+    this.loginButton = page.getByRole('button', { name: 'Login' });
     this.errorMessage = page.locator('.error-message, .validation-error, .alert-danger');
   }
 

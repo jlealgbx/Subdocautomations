@@ -20,26 +20,36 @@ export interface EntityInfoData {
   city: string;
   state: string;
   zip: string;
+  country?: string;
   stateJurisdiction: string;
   incDateMonth: string;
   incDateDay: string;
   incDateYear: string;
   entityType: EntityType;
-  hasForeignPartners?: boolean; // Only for Partnership/Trust/LLC
+  hasForeignPartners?: boolean;
   taxIdType: TaxIdType;
   taxId: string;
   isDisregardedEntity: boolean;
   beneficiaryName?: string;
+  fincenId?: string;
+  otherTaxClassification?: string;
+  disregardedTaxpayerName?: string;
+  disregardedTaxpayerId?: string;
 }
 
 /**
  * EntityInfoPage - Entity pathway: Entity Information.
  *
  * CONDITIONAL FIELDS:
- * - Entity Type = Partnership/Trust/LLC: reveals Foreign Partners question
+ * - Entity Type = Other: reveals Other Tax Classification field
  * - Tax ID Type toggle: switches between EIN and SSN input fields
+ * - Is Disregarded Entity = Yes: reveals Taxpayer Name and Taxpayer ID
+ * - Entity Type = Trust/Estate: reveals Beneficiary Name
  *
- * Pre-populated from admin: Name of Signatory, Email
+ * NON-CONDITIONAL (always visible):
+ * - Has Foreign Partners? — appears for ALL entity types
+ *
+ * Pre-populated from admin (read-only): Name of Signatory, Email
  */
 export class EntityInfoPage extends BasePage {
   // Entity-specific fields
@@ -82,7 +92,9 @@ export class EntityInfoPage extends BasePage {
 
   /**
    * Select entity type. This may trigger conditional fields:
-   * - Partnership, Trust/Estate, LLC -> Foreign Partners question appears
+   * - Other -> Other Tax Classification textbox appears
+   * - Trust/Estate -> Beneficiary Name appears
+   * Note: Foreign Partners question appears for ALL entity types (not conditional).
    */
   async selectEntityType(entityType: EntityType): Promise<void> {
     const radio = this.page.locator(`text=${entityType}`).first();
@@ -91,14 +103,9 @@ export class EntityInfoPage extends BasePage {
     await this.page.waitForLoadState('networkidle');
   }
 
-  /** Verify foreign partners question is visible (for Partnership/Trust/LLC) */
+  /** Verify foreign partners question is visible (appears for ALL entity types) */
   async verifyForeignPartnersVisible(): Promise<void> {
     await expect(this.page.locator('text=foreign partners')).toBeVisible();
-  }
-
-  /** Verify foreign partners question is hidden (for C Corp, S Corp, etc.) */
-  async verifyForeignPartnersHidden(): Promise<void> {
-    await expect(this.page.locator('text=foreign partners')).toBeHidden();
   }
 
   /** Answer the foreign partners question */
@@ -111,28 +118,57 @@ export class EntityInfoPage extends BasePage {
 
   // ── Tax ID Type Toggle ──
 
+  /** Select EIN or SSN radio (without filling) */
+  async selectTaxIdType(type: TaxIdType): Promise<void> {
+    await this.page.getByText(type, { exact: true }).first().click();
+    await this.page.waitForTimeout(1000);
+    await this.page.waitForLoadState('networkidle');
+  }
+
+  /** Get the EIN input locator (visible only when EIN radio is selected) */
+  get einInput(): Locator {
+    return this.page.locator('input[placeholder*="33-3333333"]');
+  }
+
   /** Select EIN or SSN and fill the ID number */
   async setTaxId(type: TaxIdType, value: string): Promise<void> {
-    // Click the radio for EIN or SSN
-    await this.page.locator(`text=${type}`).first().click();
-    await this.page.waitForTimeout(1000);
+    await this.selectTaxIdType(type);
 
-    // Fill the ID field that appears
     if (type === 'EIN') {
-      const einInput = this.page.locator('input[placeholder*="EIN"], input').filter({ hasText: '' });
-      // Target the input near the EIN label
-      await this.page.locator('text=EIN').locator('..').locator('input').first().fill(value);
+      await this.einInput.waitFor({ state: 'visible', timeout: 10000 });
+      await this.einInput.fill(value);
     } else {
-      await this.page.locator('input[placeholder*="999-99-9999"]').fill(value);
+      const ssnInput = this.page.locator('input[placeholder*="999-99-9999"]');
+      await ssnInput.waitFor({ state: 'visible', timeout: 10000 });
+      await ssnInput.fill(value);
     }
   }
 
-  /** Set disregarded entity status */
+  /** Set disregarded entity status. Yes reveals Taxpayer Name and Taxpayer ID. */
   async setDisregardedEntity(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
     const question = this.page.locator('*:has-text("disregarded from its owner")').first();
     await question.locator(`text=${value}`).first().click();
-    await this.page.waitForTimeout(500);
+    await this.page.waitForTimeout(1000);
+    await this.page.waitForLoadState('networkidle');
+  }
+
+  /** Fill Other Tax Classification (visible only when Entity Type = Other) */
+  async fillOtherTaxClassification(value: string): Promise<void> {
+    const input = this.page.locator('text=Tax Classification').locator('..').locator('input').first();
+    await input.fill(value);
+  }
+
+  /** Fill Taxpayer Name (visible only when Is Disregarded Entity = Yes) */
+  async fillDisregardedTaxpayerName(name: string): Promise<void> {
+    const input = this.page.locator('text=Taxpayer Name').locator('..').locator('input').first();
+    await input.fill(name);
+  }
+
+  /** Fill Taxpayer ID (visible only when Is Disregarded Entity = Yes) */
+  async fillDisregardedTaxpayerId(id: string): Promise<void> {
+    const input = this.page.locator('text=Taxpayer ID').locator('..').locator('input').first();
+    await input.fill(id);
   }
 
   // ── Fill Methods ──
@@ -183,16 +219,35 @@ export class EntityInfoPage extends BasePage {
     await this.fillDateIncorporated(data.incDateMonth, data.incDateDay, data.incDateYear);
     await this.selectEntityType(data.entityType);
 
-    if (['Partnership', 'Trust/Estate', 'Limited Liability Company'].includes(data.entityType)) {
-      await this.setForeignPartners(data.hasForeignPartners || false);
+    // Foreign Partners is visible for ALL entity types
+    await this.setForeignPartners(data.hasForeignPartners ?? false);
+
+    // Entity Type = Other → fill Other Tax Classification
+    if (data.entityType === 'Other' && data.otherTaxClassification) {
+      await this.fillOtherTaxClassification(data.otherTaxClassification);
     }
 
     await this.setTaxId(data.taxIdType, data.taxId);
     await this.setDisregardedEntity(data.isDisregardedEntity);
 
+    // Disregarded Entity = Yes → fill Taxpayer Name and Taxpayer ID
+    if (data.isDisregardedEntity) {
+      if (data.disregardedTaxpayerName) {
+        await this.fillDisregardedTaxpayerName(data.disregardedTaxpayerName);
+      }
+      if (data.disregardedTaxpayerId) {
+        await this.fillDisregardedTaxpayerId(data.disregardedTaxpayerId);
+      }
+    }
+
     if (data.beneficiaryName) {
       const beneficiaryInput = this.page.locator('text=Beneficiary').locator('..').locator('input').first();
       await beneficiaryInput.fill(data.beneficiaryName);
+    }
+
+    if (data.fincenId) {
+      const fincenInput = this.page.locator('text=FinCEN').locator('..').locator('input').first();
+      await fincenInput.fill(data.fincenId);
     }
   }
 }

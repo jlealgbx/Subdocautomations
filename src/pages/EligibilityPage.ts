@@ -2,18 +2,18 @@ import { expect } from '@playwright/test';
 import { BasePage } from './BasePage';
 
 /**
- * EligibilityPage - Handles all eligibility question pages:
+ * EligibilityPage - Handles all eligibility/certification question pages:
  *
  * INDIVIDUAL:
  * - Investor Eligibility (5 Accredited + 2 Qualified Purchaser questions)
  *
- * ENTITY:
- * - Eligibility - Accredited Investor (15 questions)
- * - Eligibility - Qualified Purchaser (5 questions)
- * - Entity Certifications (12 questions)
+ * ENTITY (separate pages for each):
+ * - Entity Certifications (12 Yes/No questions)
+ * - Eligibility - Accredited Investor (15 Yes/No questions)
+ * - Eligibility - Qualified Purchaser (5 Yes/No questions)
  *
  * All questions are Yes/No radio buttons. This page object uses a
- * generic approach to handle any number of Yes/No questions.
+ * generic approach to handle any number of Yes/No questions on a page.
  */
 export class EligibilityPage extends BasePage {
   async verifyPage(expectedTitle: string): Promise<void> {
@@ -52,14 +52,11 @@ export class EligibilityPage extends BasePage {
    * Finds the question containing the text, then selects the Yes/No radio.
    */
   async answerQuestion(questionTextFragment: string, answer: 'Yes' | 'No'): Promise<void> {
-    // Find the container that includes the question text
-    const questionContainer = this.page
-      .locator(`*:has-text("${questionTextFragment}")`)
-      .filter({ has: this.page.locator('input[type="radio"]') })
-      .first();
-
-    // Click the answer within that container
-    await questionContainer.locator(`text=${answer}`).first().click();
+    const escaped = questionTextFragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const group = this.page.getByRole('radiogroup', {
+      name: new RegExp(escaped, 'i'),
+    });
+    await group.getByRole('radio', { name: answer }).click({ force: true });
     await this.page.waitForTimeout(500);
     await this.page.waitForLoadState('networkidle');
   }
@@ -88,6 +85,7 @@ export class EligibilityPage extends BasePage {
     isDirector: boolean;
     isEmployee: boolean;
     hasFINRA: boolean;
+    crdNumber?: string;
     investments5M: boolean;
     trustGrantor5M: boolean;
   }): Promise<void> {
@@ -97,6 +95,12 @@ export class EligibilityPage extends BasePage {
     await this.answerQuestion('director, executive officer', answers.isDirector ? 'Yes' : 'No');
     await this.answerQuestion('employee of', answers.isEmployee ? 'Yes' : 'No');
     await this.answerQuestion('Series 7, 65, or 82', answers.hasFINRA ? 'Yes' : 'No');
+
+    // FINRA = Yes reveals required CRD number field
+    if (answers.hasFINRA) {
+      const crdInput = this.page.getByRole('textbox', { name: /CRD/i });
+      await crdInput.fill(answers.crdNumber ?? '1234567');
+    }
 
     // Qualified Purchaser section
     await this.answerQuestion('$5,000,000 in investments', answers.investments5M ? 'Yes' : 'No');
