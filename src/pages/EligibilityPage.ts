@@ -25,22 +25,14 @@ export class EligibilityPage extends BasePage {
    * Useful for bulk "answer all No" or "answer all Yes" scenarios.
    */
   async answerAllQuestions(answer: 'Yes' | 'No'): Promise<void> {
-    // Find all radio groups on the page
-    const radioGroups = this.page.locator('input[type="radio"]');
+    const radioGroups = this.page.getByRole('radiogroup');
     const count = await radioGroups.count();
 
-    // SmartIQ radio buttons are paired (Yes/No), so step by 2
-    // We click all radios that match the desired answer
-    const labels = this.page.locator(`label:has-text("${answer}"), span:has-text("${answer}")`);
-    const labelCount = await labels.count();
-
-    for (let i = 0; i < labelCount; i++) {
-      const label = labels.nth(i);
-      // Only click if this is a standalone Yes/No label for a radio (not part of question text)
-      const text = await label.textContent();
-      if (text?.trim() === answer) {
-        await label.click();
-        await this.page.waitForTimeout(300); // Brief wait between selections
+    for (let i = 0; i < count; i++) {
+      const group = radioGroups.nth(i);
+      const radio = group.getByRole('radio', { name: answer, exact: true });
+      if (await radio.isVisible().catch(() => false)) {
+        await radio.click();
       }
     }
 
@@ -57,7 +49,6 @@ export class EligibilityPage extends BasePage {
       name: new RegExp(escaped, 'i'),
     });
     await group.getByRole('radio', { name: answer }).click({ force: true });
-    await this.page.waitForTimeout(500);
     await this.page.waitForLoadState('networkidle');
   }
 
