@@ -57,7 +57,6 @@ export class PrimaryContactPage extends BasePage {
     const value = consent ? 'Yes' : 'No';
     const group = this.page.getByRole('radiogroup', { name: /consent to allowing their advisor/i });
     await group.getByRole('radio', { name: value }).click({ force: true });
-    await this.page.waitForTimeout(500);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -65,7 +64,6 @@ export class PrimaryContactPage extends BasePage {
   async setPrimaryContact(contact: 'Investor' | 'Advisor' | 'Other'): Promise<void> {
     const group = this.page.getByRole('radiogroup', { name: /primary contact/i });
     await group.getByRole('radio', { name: contact }).click({ force: true });
-    await this.page.waitForTimeout(500);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -76,19 +74,19 @@ export class PrimaryContactPage extends BasePage {
     if (!data.consentToPortalAccess) return;
 
     if (data.firstName) {
-      await this.page.locator('input[placeholder*="John"]').fill(data.firstName);
+      await this.page.getByPlaceholder(/John/).fill(data.firstName);
     }
     if (data.lastName) {
-      await this.page.locator('input[placeholder*="Smith"]').fill(data.lastName);
+      await this.page.getByPlaceholder(/Smith/).fill(data.lastName);
     }
     if (data.company) {
-      await this.page.locator('input[placeholder*="ABC Asset"]').fill(data.company);
+      await this.page.getByPlaceholder(/ABC Asset/).fill(data.company);
     }
     if (data.titleOrRelationship) {
-      await this.page.locator('input[placeholder*="attorney"]').fill(data.titleOrRelationship);
+      await this.page.getByPlaceholder(/attorney/).fill(data.titleOrRelationship);
     }
     if (data.email) {
-      await this.page.locator('input[placeholder*="johnsmith@email"]').fill(data.email);
+      await this.page.getByPlaceholder(/johnsmith@email/).fill(data.email);
     }
 
     await this.setPrimaryContact(data.primaryContact ?? 'Investor');
@@ -97,23 +95,20 @@ export class PrimaryContactPage extends BasePage {
   /** Fill 'Other' contact details (conditional on primaryContact=Other) */
   async fillOtherContact(data: OtherContactData): Promise<void> {
     await this.setPrimaryContact('Other');
-    await this.page.waitForTimeout(500);
 
-    const section = this.page.locator('*:has-text("Primary Contact Information")').last();
-    const firstName = section.locator('input').first();
-    await firstName.fill(data.firstName);
+    const section = this.page.locator('*:has-text("Primary Contact Information")');
+    
+    await expect(section.getByLabel(/First Name/i)).toBeVisible({ timeout: 5000 });
+    await section.getByLabel(/First Name/i).fill(data.firstName);
 
     if (data.lastName) {
-      const lastNameInput = section.locator('input[placeholder*="Smith"], input').nth(2);
-      await lastNameInput.fill(data.lastName);
+      await section.getByLabel(/Last Name/i).fill(data.lastName);
     }
     if (data.email) {
-      const emailInput = section.locator('input[placeholder*="email"], input[type="email"]').first();
-      await emailInput.fill(data.email);
+      await section.getByLabel(/Email/i).fill(data.email);
     }
     if (data.phone) {
-      const phoneInput = section.locator('input[placeholder*="321-321-3210"]').first();
-      await phoneInput.fill(data.phone);
+      await section.getByPlaceholder(/321-321-3210/).fill(data.phone);
     }
   }
 }
