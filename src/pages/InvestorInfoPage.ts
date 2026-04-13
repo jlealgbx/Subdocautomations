@@ -206,6 +206,11 @@ export class InvestorInfoPage extends BasePage {
     await this.maritalStatusDropdown.selectOption({ label: status });
   }
 
+  async selectState(state: string): Promise<void> {
+    await this.stateDropdown.selectOption({ label: state });
+    await this.page.waitForLoadState('networkidle');
+  }
+
   async setUSPerson(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
     // Scope to the US Person radiogroup to avoid hitting other Yes/No radios on the page
@@ -244,9 +249,7 @@ export class InvestorInfoPage extends BasePage {
     await this.selectMaritalStatus(data.maritalStatus);
 
     // Phase 2: State dropdown (AJAX clears all text inputs)
-    await this.stateDropdown.selectOption(data.state);
-    await this.page.waitForTimeout(2000);
-    await this.page.waitForLoadState('networkidle');
+    await this.selectState(data.state);
 
     // Phase 3: SSN fills first (they trigger confirmation AJAX that clears nearby text)
     if (data.isRevocableGrantorTrust && data.grantorSSN) {
