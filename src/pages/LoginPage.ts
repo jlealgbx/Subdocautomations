@@ -42,7 +42,7 @@ export class LoginPage {
   async loginExpectingError(accessCode: string): Promise<void> {
     await this.accessCodeInput.fill(accessCode);
     await this.loginButton.click();
-    await this.page.waitForTimeout(2000);
+    await expect(this.errorMessage).toBeVisible({ timeout: 5000 });
   }
 
   /** Verify login error is displayed */
@@ -52,7 +52,7 @@ export class LoginPage {
 
   /** Verify GBX branding is present */
   async verifyBranding(): Promise<void> {
-    const logo = this.page.locator('img[src*="gbx"], img[alt*="GBX"], img[alt*="gbx"]').first();
+    const logo = this.page.getByRole('img', { name: /gbx/i });
     await expect(logo).toBeVisible();
   }
 }

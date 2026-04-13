@@ -55,24 +55,24 @@ export class InvestorInfoPage extends BasePage {
 
   constructor(page: any) {
     super(page);
-    this.firstNameInput = page.locator('input').filter({ hasText: '' }).nth(0); // Will refine with actual selectors
-    this.middleNameInput = page.locator('input').nth(1);
-    this.lastNameInput = page.locator('input').nth(2);
-    this.suffixInput = page.locator('input').nth(3);
-    this.emailInput = page.locator('input[type="email"], input[value*="@"]').first();
-    this.phoneInput = page.locator('input[placeholder*="321-321-3210"]');
-    this.addressInput = page.locator('input[placeholder*="1200 Main"]');
-    this.cityInput = page.locator('input[placeholder*="Springfield"]');
-    this.stateDropdown = page.locator('select').first();
-    this.zipInput = page.locator('input[placeholder*="23400"]');
-    this.countryInput = page.locator('input[value*="United States"]').first();
-    this.ssnInput = page.locator('input[placeholder*="999-99-9999"]').last();
-    this.maritalStatusDropdown = page.locator('select:has(option:has-text("Single"))');
+    this.firstNameInput = page.getByLabel(/First Name/i);
+    this.middleNameInput = page.getByLabel(/Middle Name/i);
+    this.lastNameInput = page.getByLabel(/Last Name/i);
+    this.suffixInput = page.getByLabel(/Suffix/i);
+    this.emailInput = page.getByLabel(/Email/i);
+    this.phoneInput = page.getByPlaceholder(/321-321-3210/);
+    this.addressInput = page.getByPlaceholder(/1200 Main/i);
+    this.cityInput = page.getByPlaceholder(/Springfield/i);
+    this.stateDropdown = page.getByLabel(/State/i);
+    this.zipInput = page.getByPlaceholder(/23400/);
+    this.countryInput = page.getByLabel(/Country/i);
+    this.ssnInput = page.getByPlaceholder(/999-99-9999/).last();
+    this.maritalStatusDropdown = page.getByLabel(/Marital Status/i);
   }
 
   async verifyPage(): Promise<void> {
     await this.verifyPageTitle('Investor Information');
-    await expect(this.page.locator('text=Is the Investor a Revocable Grantor Trust')).toBeVisible();
+    await expect(this.page.getByText('Is the Investor a Revocable Grantor Trust')).toBeVisible();
   }
 
   // ── Revocable Grantor Trust Conditional Logic ──
@@ -80,10 +80,9 @@ export class InvestorInfoPage extends BasePage {
   /** Select Yes/No for Revocable Grantor Trust and handle conditional fields */
   async setRevocableGrantorTrust(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
-    // Trust Yes/No is the first radio group on this page
-    await this.page.getByRole('radio', { name: value }).first().click({ force: true });
+    const group = this.page.getByRole('radiogroup', { name: /Revocable Grantor Trust/i });
+    await group.getByRole('radio', { name: value }).click({ force: true });
 
-    await this.page.waitForTimeout(2000);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -111,7 +110,7 @@ export class InvestorInfoPage extends BasePage {
 
   /** Fill grantor SSN with input mask handling (confirmation handled in confirmAllSSN) */
   async fillGrantorSSN(grantorSSN: string): Promise<void> {
-    const grantorSSNInput = this.page.locator('input[placeholder*="999-99-9999"]').first();
+    const grantorSSNInput = this.page.getByPlaceholder(/999-99-9999/).first();
     // Bypass the input mask by setting the value directly via JavaScript
     await grantorSSNInput.evaluate((el: HTMLInputElement, ssn: string) => {
       const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
@@ -122,7 +121,6 @@ export class InvestorInfoPage extends BasePage {
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }, grantorSSN);
     await grantorSSNInput.dispatchEvent('blur');
-    await this.page.waitForTimeout(2000);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -136,22 +134,17 @@ export class InvestorInfoPage extends BasePage {
     email: string;
   }): Promise<void> {
     // These values come from the admin Send page
-    await expect(this.page.locator(`input[value="${expectedData.firstName}"]`)).toBeVisible();
-    await expect(this.page.locator(`input[value="${expectedData.lastName}"]`)).toBeVisible();
-    await expect(this.page.locator(`input[value="${expectedData.email}"]`)).toBeVisible();
+    await expect(this.firstNameInput).toHaveValue(expectedData.firstName);
+    await expect(this.lastNameInput).toHaveValue(expectedData.lastName);
+    await expect(this.emailInput).toHaveValue(expectedData.email);
   }
 
   /** Verify email field is read-only */
   async verifyEmailReadOnly(): Promise<void> {
-    const emailField = this.page.locator('input[value*="@"]').first();
-    // SmartIQ may use readonly attribute or disabled attribute or greyed background
-    const isReadOnly = await emailField.getAttribute('readonly');
-    const isDisabled = await emailField.getAttribute('disabled');
-    const bgColor = await emailField.evaluate((el) =>
-      window.getComputedStyle(el).backgroundColor
-    );
-    // At least one indicator of read-only should be true
-    expect(isReadOnly !== null || isDisabled !== null || bgColor.includes('rgb(2')).toBeTruthy();
+    // SmartIQ may use readonly attribute or disabled attribute
+    const isReadOnly = await this.emailInput.getAttribute('readonly');
+    const isDisabled = await this.emailInput.isDisabled();
+    expect(isReadOnly !== null || isDisabled).toBeTruthy();
   }
 
   // ── Form Fill Methods ──
@@ -172,19 +165,16 @@ export class InvestorInfoPage extends BasePage {
   }
 
   async fillDateOfBirth(month: string, day: string, year: string): Promise<void> {
-    const dobInputs = this.page.locator('input[placeholder="mm"], input[placeholder="dd"], input[placeholder="yyyy"]');
-    await this.page.locator('input[placeholder="mm"]').fill(month);
-    await this.page.locator('input[placeholder="dd"]').fill(day);
-    await this.page.locator('input[placeholder="yyyy"]').fill(year);
+    await this.page.getByPlaceholder('mm').fill(month);
+    await this.page.getByPlaceholder('dd').fill(day);
+    await this.page.getByPlaceholder('yyyy').fill(year);
   }
 
   async fillSSN(ssn: string): Promise<void> {
     // SmartIQ input masks don't work with fill(); use pressSequentially
     const digits = ssn.replace(/\D/g, '');
     await this.ssnInput.click();
-    await this.page.waitForTimeout(300);
     await this.ssnInput.pressSequentially(digits, { delay: 100 });
-    await this.page.waitForTimeout(2000);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -196,7 +186,6 @@ export class InvestorInfoPage extends BasePage {
       const radio = confirmRadios.nth(i);
       if (await radio.isVisible().catch(() => false)) {
         await radio.click({ force: true });
-        await this.page.waitForTimeout(1000);
         await this.page.waitForLoadState('networkidle');
       }
     }
@@ -208,10 +197,8 @@ export class InvestorInfoPage extends BasePage {
 
   async setUSPerson(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
-    // Scope to the US Person radiogroup to avoid hitting other Yes/No radios on the page
     const usPersonGroup = this.page.getByRole('radiogroup', { name: /United States person/i });
     await usPersonGroup.getByRole('radio', { name: value }).click({ force: true });
-    await this.page.waitForTimeout(1000);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -219,21 +206,20 @@ export class InvestorInfoPage extends BasePage {
     const value = isYes ? 'Yes' : 'No';
     const group = this.page.getByRole('radiogroup', { name: /public records/i });
     await group.getByRole('radio', { name: value }).click({ force: true });
-    await this.page.waitForTimeout(500);
+    await this.page.waitForLoadState('networkidle');
   }
 
   async setForeignPartners(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
     const group = this.page.getByRole('radiogroup', { name: /foreign partners/i });
     await group.getByRole('radio', { name: value }).click({ force: true });
-    await this.page.waitForTimeout(500);
+    await this.page.waitForLoadState('networkidle');
   }
 
   async setAdditionalOwner(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
     const group = this.page.getByRole('radiogroup', { name: /Additional Owner/i });
     await group.getByRole('radio', { name: value }).click({ force: true });
-    await this.page.waitForTimeout(1000);
     await this.page.waitForLoadState('networkidle');
   }
 
@@ -245,7 +231,6 @@ export class InvestorInfoPage extends BasePage {
 
     // Phase 2: State dropdown (AJAX clears all text inputs)
     await this.stateDropdown.selectOption(data.state);
-    await this.page.waitForTimeout(2000);
     await this.page.waitForLoadState('networkidle');
 
     // Phase 3: SSN fills first (they trigger confirmation AJAX that clears nearby text)

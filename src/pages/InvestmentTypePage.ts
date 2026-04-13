@@ -27,7 +27,7 @@ export class InvestmentTypePage extends BasePage {
 
   async verifyPage(): Promise<void> {
     await this.verifyPageTitle('Investment Type');
-    await expect(this.page.locator('text=Are you investing as an Individual or an Entity?')).toBeVisible();
+    await expect(this.page.getByText('Are you investing as an Individual or an Entity?')).toBeVisible();
   }
 
   /**
@@ -39,14 +39,13 @@ export class InvestmentTypePage extends BasePage {
     await radio.click({ force: true });
 
     await this.page.waitForLoadState('networkidle');
-    await this.page.waitForTimeout(2000);
 
     if (pathway === 'Individual') {
-      await expect(this.page.locator('text=Investor Information')).toBeVisible();
-      await expect(this.page.locator('text=Investor Eligibility')).toBeVisible();
+      await expect(this.page.getByText('Investor Information')).toBeVisible();
+      await expect(this.page.getByText('Investor Eligibility')).toBeVisible();
     } else {
-      await expect(this.page.locator('text=Entity Information')).toBeVisible();
-      await expect(this.page.locator('text=Entity Certifications')).toBeVisible();
+      await expect(this.page.getByText('Entity Information')).toBeVisible();
+      await expect(this.page.getByText('Entity Certifications')).toBeVisible();
     }
   }
 
@@ -73,7 +72,7 @@ export class InvestmentTypePage extends BasePage {
       'Acknowledgement',
     ];
     for (const pageName of expectedPages) {
-      await expect(this.page.locator(`a:has-text("${pageName}")`).first()).toBeVisible();
+      await expect(this.page.getByRole('link', { name: pageName })).toBeVisible();
     }
   }
 
@@ -91,7 +90,7 @@ export class InvestmentTypePage extends BasePage {
       'Acknowledgement',
     ];
     for (const pageName of expectedPages) {
-      await expect(this.page.locator(`a:has-text("${pageName}")`).first()).toBeVisible();
+      await expect(this.page.getByRole('link', { name: pageName })).toBeVisible();
     }
   }
 }
