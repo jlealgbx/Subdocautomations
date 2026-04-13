@@ -95,7 +95,7 @@ async function prefillInvestorInfoExcept(investorInfoPage: any, excludeFieldId: 
     await investorInfoPage.selectMaritalStatus(defaults.maritalStatus);
   }
   if (excludeFieldId !== 'investor_state') {
-    await investorInfoPage.stateDropdown.selectOption(defaults.state);
+    await investorInfoPage.stateDropdown.selectOption({ label: defaults.state });
     await investorInfoPage.page.waitForTimeout(2000);
     await investorInfoPage.page.waitForLoadState('networkidle');
   }
@@ -144,7 +144,7 @@ async function prefillEntityInfoExcept(entityInfoPage: any, excludeFieldId: stri
     await entityInfoPage.zipInput.fill(defaults.zip);
   }
   if (excludeFieldId !== 'entity_state') {
-    await entityInfoPage.stateDropdown.selectOption(defaults.state);
+    await entityInfoPage.stateDropdown.selectOption({ label: defaults.state });
   }
   if (excludeFieldId !== 'entity_jurisdiction') {
     await entityInfoPage.fillJurisdiction(defaults.stateJurisdiction);
@@ -321,18 +321,20 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
     test('TC-FV-021: each valid state can be selected @unit @fieldtype-state_dropdown', async ({ investorInfoPage }) => {
       const validStates = rules.fieldTypes['state_dropdown'].validCases as TestCase[];
       for (const tc of validStates) {
-        await investorInfoPage.stateDropdown.selectOption(tc.value!);
-        const selected = await investorInfoPage.stateDropdown.inputValue();
-        expect(selected, `TC ${tc.id}: State "${tc.value}" should be selectable`).toBe(tc.value);
+        await investorInfoPage.stateDropdown.selectOption({ label: tc.value! });
+        const options = await investorInfoPage.stateDropdown.locator('option:checked').allTextContents();
+        const selectedText = options[0]?.trim();
+        expect(selectedText, `TC ${tc.id}: State "${tc.value}" should be selectable`).toBe(tc.value);
       }
     });
 
     test('TC-FV-022: first and last state options are selectable @unit @fieldtype-state_dropdown', async ({ investorInfoPage }) => {
       const boundary = rules.fieldTypes['state_dropdown'].boundaryCases as TestCase[];
       for (const tc of boundary) {
-        await investorInfoPage.stateDropdown.selectOption(tc.value!);
-        const selected = await investorInfoPage.stateDropdown.inputValue();
-        expect(selected, `TC ${tc.id}: Boundary state "${tc.value}" should be selectable`).toBe(tc.value);
+        await investorInfoPage.stateDropdown.selectOption({ label: tc.value! });
+        const options = await investorInfoPage.stateDropdown.locator('option:checked').allTextContents();
+        const selectedText = options[0]?.trim();
+        expect(selectedText, `TC ${tc.id}: Boundary state "${tc.value}" should be selectable`).toBe(tc.value);
       }
     });
 
@@ -901,12 +903,13 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     test('TC-FV-110: valid address accepted @unit @fieldtype-address', async ({ entityInfoPage }) => {
       await entityInfoPage.addressInput.fill('789 Corporate Blvd');
       await entityInfoPage.cityInput.fill('New York');
-      await entityInfoPage.stateDropdown.selectOption('NY');
+      await entityInfoPage.stateDropdown.selectOption({ label: 'NY' });
       await entityInfoPage.zipInput.fill('10001');
 
       expect(await entityInfoPage.addressInput.inputValue()).toBe('789 Corporate Blvd');
       expect(await entityInfoPage.cityInput.inputValue()).toBe('New York');
-      expect(await entityInfoPage.stateDropdown.inputValue()).toBe('NY');
+      const selectedState = await entityInfoPage.stateDropdown.locator('option:checked').textContent();
+      expect(selectedState?.trim()).toBe('NY');
       expect(await entityInfoPage.zipInput.inputValue()).toBe('10001');
     });
 
