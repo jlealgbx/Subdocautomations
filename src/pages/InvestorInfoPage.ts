@@ -244,7 +244,7 @@ export class InvestorInfoPage extends BasePage {
     await this.selectMaritalStatus(data.maritalStatus);
 
     // Phase 2: State dropdown (AJAX clears all text inputs)
-    await this.stateDropdown.selectOption(data.state);
+    await this.stateDropdown.selectOption({ label: data.state });
     await this.page.waitForTimeout(2000);
     await this.page.waitForLoadState('networkidle');
 
