@@ -65,6 +65,6 @@ test.describe('Save & Back @regression', () => {
     // We're on Investment Type, click Back
     await investmentTypePage.clickBack();
     // Should be back on Welcome
-    await expect(investmentTypePage.page.locator('h1, h2').first()).toContainText('Welcome');
+    await expect(investmentTypePage.page.getByRole('heading', { level: 2 })).toContainText('Welcome');
   });
 });

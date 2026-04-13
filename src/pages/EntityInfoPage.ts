@@ -70,22 +70,22 @@ export class EntityInfoPage extends BasePage {
 
   constructor(page: any) {
     super(page);
-    this.entityNameInput = page.locator('input[placeholder*="ACME LLC"]');
-    this.signatoryNameInput = page.locator('input').first(); // Refine with actual selectors
-    this.signatoryTitleInput = page.locator('input').nth(2);
-    this.emailInput = page.locator('input[value*="@"]').first();
-    this.phoneInput = page.locator('input[placeholder*="321-321-3210"]');
-    this.addressInput = page.locator('input[placeholder*="1200 Main"]');
-    this.cityInput = page.locator('input[placeholder*="Springfield"]');
-    this.stateDropdown = page.locator('select').first();
-    this.zipInput = page.locator('input[placeholder*="23400"]');
-    this.jurisdictionInput = page.locator('input[placeholder*="California"]');
+    this.entityNameInput = page.getByPlaceholder(/ACME LLC/i);
+    this.signatoryNameInput = page.getByLabel(/Name of Signatory/i);
+    this.signatoryTitleInput = page.getByLabel(/Title of Signatory/i);
+    this.emailInput = page.getByLabel(/Email/i);
+    this.phoneInput = page.getByPlaceholder(/321-321-3210/);
+    this.addressInput = page.getByPlaceholder(/1200 Main/i);
+    this.cityInput = page.getByPlaceholder(/Springfield/i);
+    this.stateDropdown = page.getByLabel(/State/i);
+    this.zipInput = page.getByPlaceholder(/23400/);
+    this.jurisdictionInput = page.getByPlaceholder(/California/i);
   }
 
   async verifyPage(): Promise<void> {
     await this.verifyPageTitle('Entity Information');
-    await expect(this.page.locator('text=Entity Name')).toBeVisible();
-    await expect(this.page.locator('text=Entity Type')).toBeVisible();
+    await expect(this.page.getByText('Entity Name')).toBeVisible();
+    await expect(this.page.getByText('Entity Type')).toBeVisible();
   }
 
   // ── Entity Type Selection & Conditional Logic ──
@@ -97,37 +97,34 @@ export class EntityInfoPage extends BasePage {
    * Note: Foreign Partners question appears for ALL entity types (not conditional).
    */
   async selectEntityType(entityType: EntityType): Promise<void> {
-    const radio = this.page.locator(`text=${entityType}`).first();
-    await radio.click();
-    await this.page.waitForTimeout(1500);
+    await this.page.getByRole('radio', { name: entityType }).click();
     await this.page.waitForLoadState('networkidle');
   }
 
   /** Verify foreign partners question is visible (appears for ALL entity types) */
   async verifyForeignPartnersVisible(): Promise<void> {
-    await expect(this.page.locator('text=foreign partners')).toBeVisible();
+    await expect(this.page.getByText(/foreign partners/i)).toBeVisible();
   }
 
   /** Answer the foreign partners question */
   async setForeignPartners(hasPartners: boolean): Promise<void> {
     const value = hasPartners ? 'Yes' : 'No';
-    const question = this.page.locator('*:has-text("foreign partners")').first();
-    await question.locator(`text=${value}`).first().click();
-    await this.page.waitForTimeout(500);
+    const group = this.page.getByRole('radiogroup', { name: /foreign partners/i });
+    await group.getByRole('radio', { name: value }).click();
+    await this.page.waitForLoadState('networkidle');
   }
 
   // ── Tax ID Type Toggle ──
 
   /** Select EIN or SSN radio (without filling) */
   async selectTaxIdType(type: TaxIdType): Promise<void> {
-    await this.page.getByText(type, { exact: true }).first().click();
-    await this.page.waitForTimeout(1000);
+    await this.page.getByRole('radio', { name: type, exact: true }).click();
     await this.page.waitForLoadState('networkidle');
   }
 
   /** Get the EIN input locator (visible only when EIN radio is selected) */
   get einInput(): Locator {
-    return this.page.locator('input[placeholder*="33-3333333"]');
+    return this.page.getByPlaceholder(/33-3333333/);
   }
 
   /** Select EIN or SSN and fill the ID number */
@@ -135,11 +132,11 @@ export class EntityInfoPage extends BasePage {
     await this.selectTaxIdType(type);
 
     if (type === 'EIN') {
-      await this.einInput.waitFor({ state: 'visible', timeout: 10000 });
+      await expect(this.einInput).toBeVisible({ timeout: 10000 });
       await this.einInput.fill(value);
     } else {
-      const ssnInput = this.page.locator('input[placeholder*="999-99-9999"]');
-      await ssnInput.waitFor({ state: 'visible', timeout: 10000 });
+      const ssnInput = this.page.getByPlaceholder(/999-99-9999/);
+      await expect(ssnInput).toBeVisible({ timeout: 10000 });
       await ssnInput.fill(value);
     }
   }
@@ -147,28 +144,24 @@ export class EntityInfoPage extends BasePage {
   /** Set disregarded entity status. Yes reveals Taxpayer Name and Taxpayer ID. */
   async setDisregardedEntity(isYes: boolean): Promise<void> {
     const value = isYes ? 'Yes' : 'No';
-    const question = this.page.locator('*:has-text("disregarded from its owner")').first();
-    await question.locator(`text=${value}`).first().click();
-    await this.page.waitForTimeout(1000);
+    const group = this.page.getByRole('radiogroup', { name: /disregarded from its owner/i });
+    await group.getByRole('radio', { name: value }).click();
     await this.page.waitForLoadState('networkidle');
   }
 
   /** Fill Other Tax Classification (visible only when Entity Type = Other) */
   async fillOtherTaxClassification(value: string): Promise<void> {
-    const input = this.page.locator('text=Tax Classification').locator('..').locator('input').first();
-    await input.fill(value);
+    await this.page.getByLabel(/Tax Classification/i).fill(value);
   }
 
   /** Fill Taxpayer Name (visible only when Is Disregarded Entity = Yes) */
   async fillDisregardedTaxpayerName(name: string): Promise<void> {
-    const input = this.page.locator('text=Taxpayer Name').locator('..').locator('input').first();
-    await input.fill(name);
+    await this.page.getByLabel(/Taxpayer Name/i).fill(name);
   }
 
   /** Fill Taxpayer ID (visible only when Is Disregarded Entity = Yes) */
   async fillDisregardedTaxpayerId(id: string): Promise<void> {
-    const input = this.page.locator('text=Taxpayer ID').locator('..').locator('input').first();
-    await input.fill(id);
+    await this.page.getByLabel(/Taxpayer ID/i).fill(id);
   }
 
   // ── Fill Methods ──
@@ -178,9 +171,7 @@ export class EntityInfoPage extends BasePage {
   }
 
   async fillSignatoryTitle(title: string): Promise<void> {
-    // Find the Title of Signatory field by label
-    const titleInput = this.page.locator('text=Title of Signatory').locator('..').locator('input').first();
-    await titleInput.fill(title);
+    await this.signatoryTitleInput.fill(title);
   }
 
   async fillPhoneNumber(phone: string): Promise<void> {
@@ -199,9 +190,9 @@ export class EntityInfoPage extends BasePage {
   }
 
   async fillDateIncorporated(month: string, day: string, year: string): Promise<void> {
-    await this.page.locator('input[placeholder="mm"]').fill(month);
-    await this.page.locator('input[placeholder="dd"]').fill(day);
-    await this.page.locator('input[placeholder="yyyy"]').fill(year);
+    await this.page.getByPlaceholder('mm').fill(month);
+    await this.page.getByPlaceholder('dd').fill(day);
+    await this.page.getByPlaceholder('yyyy').fill(year);
   }
 
   /** Fill all required fields */
@@ -241,13 +232,11 @@ export class EntityInfoPage extends BasePage {
     }
 
     if (data.beneficiaryName) {
-      const beneficiaryInput = this.page.locator('text=Beneficiary').locator('..').locator('input').first();
-      await beneficiaryInput.fill(data.beneficiaryName);
+      await this.page.getByLabel(/Beneficiary/i).fill(data.beneficiaryName);
     }
 
     if (data.fincenId) {
-      const fincenInput = this.page.locator('text=FinCEN').locator('..').locator('input').first();
-      await fincenInput.fill(data.fincenId);
+      await this.page.getByLabel(/FinCEN/i).fill(data.fincenId);
     }
   }
 }

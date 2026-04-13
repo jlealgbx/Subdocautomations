@@ -193,34 +193,34 @@ test.describe('Eligibility — Individual Question Validation @unit @individual'
     await eligibilityPage.verifyPage('Investor Eligibility');
     await eligibilityPage.answerQuestion('$200,000', 'Yes');
     // Verify page is still on eligibility (No error thrown)
-    await expect(eligibilityPage.page.locator('text=Investor Eligibility').first()).toBeVisible();
+    await expect(eligibilityPage.page.getByText('Investor Eligibility')).toBeVisible();
   });
 
   test('TC-EL-021: Income question can be answered No @unit @individual', async ({ eligibilityPage }) => {
     await eligibilityPage.verifyPage('Investor Eligibility');
     await eligibilityPage.answerQuestion('$200,000', 'No');
-    await expect(eligibilityPage.page.locator('text=Investor Eligibility').first()).toBeVisible();
+    await expect(eligibilityPage.page.getByText('Investor Eligibility')).toBeVisible();
   });
 
   test('TC-EL-022: Net Worth question can be answered Yes @unit @individual', async ({ eligibilityPage }) => {
     await eligibilityPage.verifyPage('Investor Eligibility');
     await eligibilityPage.answerQuestion('Net Worth', 'Yes');
-    await expect(eligibilityPage.page.locator('text=Investor Eligibility').first()).toBeVisible();
+    await expect(eligibilityPage.page.getByText('Investor Eligibility')).toBeVisible();
   });
 
   test('TC-EL-023: Qualified Purchaser — $5M investments question can be answered @unit @individual', async ({ eligibilityPage }) => {
     await eligibilityPage.verifyPage('Investor Eligibility');
     await eligibilityPage.answerQuestion('$5,000,000 in investments', 'Yes');
-    await expect(eligibilityPage.page.locator('text=Investor Eligibility').first()).toBeVisible();
+    await expect(eligibilityPage.page.getByText('Investor Eligibility')).toBeVisible();
   });
 
   test('TC-EL-024: Unanswered eligibility questions block navigation @unit @individual', async ({ eligibilityPage }) => {
     await eligibilityPage.verifyPage('Investor Eligibility');
     // Do NOT answer any questions — click Next immediately
     await eligibilityPage.clickNext();
-    await eligibilityPage.page.waitForTimeout(1000);
+    await eligibilityPage.page.waitForLoadState('networkidle');
     // Page should remain on Investor Eligibility
-    const heading = await eligibilityPage.page.locator('h1, h2, .page-heading').first().textContent();
+    const heading = await eligibilityPage.page.getByRole('heading', { level: 2 }).textContent();
     const stillOnPage = heading?.includes('Investor Eligibility') ?? false;
     console.log(`[OBSERVE] TC-EL-024: Unanswered eligibility Next — still on page: ${stillOnPage}`);
     // SmartIQ should require all eligibility questions to be answered before advancing
@@ -232,13 +232,13 @@ test.describe('Eligibility — Individual Question Validation @unit @individual'
     // This exercises the EligibilityPage.answerAllQuestions helper
     await eligibilityPage.answerAllQuestions('Yes');
     // No assertion needed — just verify it doesn't throw
-    await expect(eligibilityPage.page.locator('text=Investor Eligibility').first()).toBeVisible();
+    await expect(eligibilityPage.page.getByText('Investor Eligibility')).toBeVisible();
   });
 
   test('TC-EL-026: answerAllQuestions helper works for No @unit @individual', async ({ eligibilityPage }) => {
     await eligibilityPage.verifyPage('Investor Eligibility');
     await eligibilityPage.answerAllQuestions('No');
-    await expect(eligibilityPage.page.locator('text=Investor Eligibility').first()).toBeVisible();
+    await expect(eligibilityPage.page.getByText('Investor Eligibility')).toBeVisible();
   });
 
 });
