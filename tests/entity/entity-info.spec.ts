@@ -79,7 +79,7 @@ test.describe('Entity Information - Entity Type Conditionals @conditional @regre
     // Select EIN
     await entityInfoPage.setTaxId('EIN', '12-3456789');
     // Verify EIN input is visible
-    await expect(entityInfoPage.page.locator('text=EIN').first()).toBeVisible();
+    await expect(entityInfoPage.page.getByText('EIN')).toBeVisible();
 
     // Switch to SSN
     await entityInfoPage.setTaxId('Social Security Number', '123-45-6789');

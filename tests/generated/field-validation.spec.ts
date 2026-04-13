@@ -63,7 +63,7 @@ async function fillAndCheckError(page: any, locator: any, value: string): Promis
   await locator.clear();
   if (value !== '') await locator.fill(value);
   await locator.press('Tab');
-  await page.waitForTimeout(800);
+  await page.waitForLoadState('networkidle');
 
   for (const sel of ERROR_SELECTORS) {
     const count = await page.locator(sel).count();
@@ -77,8 +77,7 @@ async function fillAndTryNext(page: any, locator: any, value: string, pageTitle:
   if (value !== '') await locator.fill(value);
   await page.getByRole('button', { name: 'Next' }).first().click();
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(2000);
-  const heading = await page.getByRole('heading', { level: 2 }).first().textContent();
+  const heading = await page.getByRole('heading', { level: 2 }).textContent();
   return heading?.includes(pageTitle) ?? false;
 }
 
@@ -96,7 +95,6 @@ async function prefillInvestorInfoExcept(investorInfoPage: any, excludeFieldId: 
   }
   if (excludeFieldId !== 'investor_state') {
     await investorInfoPage.stateDropdown.selectOption(defaults.state);
-    await investorInfoPage.page.waitForTimeout(2000);
     await investorInfoPage.page.waitForLoadState('networkidle');
   }
   if (excludeFieldId !== 'investor_ssn') {
@@ -154,7 +152,6 @@ async function prefillEntityInfoExcept(entityInfoPage: any, excludeFieldId: stri
   }
   if (excludeFieldId !== 'entity_type') {
     await entityInfoPage.selectEntityType(defaults.entityType);
-    await entityInfoPage.page.waitForTimeout(2000);
     await entityInfoPage.page.waitForLoadState('networkidle');
   }
   if (excludeFieldId !== 'entity_tax_id_type' && excludeFieldId !== 'entity_ein') {
@@ -553,14 +550,13 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
     test('TC-FV-070: Yes can be selected for US Person @unit', async ({ investorInfoPage }) => {
       await investorInfoPage.setUSPerson(true);
       await expect(
-        investorInfoPage.page.locator('text=Investor Information').first(),
+        investorInfoPage.page.getByText('Investor Information'),
         'Page should remain on Investor Information after selecting Yes'
       ).toBeVisible();
     });
 
     test('TC-FV-071: No can be selected for US Person @unit', async ({ investorInfoPage }) => {
       await investorInfoPage.setUSPerson(false);
-      await investorInfoPage.page.waitForTimeout(1000);
       await investorInfoPage.page.waitForLoadState('networkidle');
       const additionalFields = await investorInfoPage.page.locator('[class*="conditional"]:visible, [class*="hidden"]:not([style*="display: none"])').count();
       console.log(`[OBSERVE] TC-FV-071: US Person = No — additional fields appeared: ${additionalFields > 0}`);
@@ -571,10 +567,8 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
     test('TC-FV-072: Toggle No→Yes for US Person restores default state @unit', async ({ investorInfoPage }) => {
       await investorInfoPage.setUSPerson(false);
-      await investorInfoPage.page.waitForTimeout(800);
       await investorInfoPage.setUSPerson(true);
-      await investorInfoPage.page.waitForTimeout(800);
-      await expect(investorInfoPage.page.locator('text=Investor Information').first()).toBeVisible();
+      await expect(investorInfoPage.page.getByText('Investor Information')).toBeVisible();
     });
   });
 
@@ -586,11 +580,11 @@ test.describe('INDIVIDUAL — InvestorInfoPage @individual', () => {
 
     test('TC-FV-060: pre-populated name and email fields are visible and non-empty @unit @smoke', async ({ investorInfoPage }) => {
       await investorInfoPage.verifyPage();
-      const firstInput = investorInfoPage.page.locator('input').first();
+      const firstInput = investorInfoPage.firstNameInput;
       const firstName = await firstInput.inputValue();
       expect(firstName.length, 'First name should be pre-populated by admin').toBeGreaterThan(0);
 
-      const emailInput = investorInfoPage.page.locator('input[value*="@"]').first();
+      const emailInput = investorInfoPage.emailInput;
       await expect(emailInput, 'Email field should be visible').toBeVisible();
       const email = await emailInput.inputValue();
       expect(email, 'Email should contain @').toContain('@');
@@ -683,7 +677,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
 
     test('TC-FV-150: valid signatory titles are accepted @unit @fieldtype-text_general', async ({ entityInfoPage }) => {
       const { valid } = getTypeCases('entity_signatory_title');
-      const locator = entityInfoPage.page.locator('text=Title of Signatory').locator('..').locator('input').first();
+      const locator = entityInfoPage.page.getByLabel(/Title of Signatory/i);
 
       for (const tc of valid) {
         await locator.clear();
@@ -696,7 +690,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
 
     test('TC-FV-151: empty signatory title triggers validation @unit @fieldtype-text_general', async ({ entityInfoPage }) => {
       await prefillEntityInfoExcept(entityInfoPage, 'entity_signatory_title');
-      const locator = entityInfoPage.page.locator('text=Title of Signatory').locator('..').locator('input').first();
+      const locator = entityInfoPage.page.getByLabel(/Title of Signatory/i);
       const hasError = await fillAndCheckError(entityInfoPage.page, locator, '');
       const blocked = await fillAndTryNext(entityInfoPage.page, locator, '', 'Entity Information');
       expect(hasError || blocked, 'Empty required signatory title should show error or block navigation (all other fields pre-filled)').toBe(true);
@@ -704,7 +698,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
 
     test('TC-FV-152: common titles are accepted @unit @fieldtype-text_general', async ({ entityInfoPage }) => {
       const commonTitles = ['CEO', 'Chief Executive Officer', 'Managing Partner', 'Trustee', 'Owner'];
-      const locator = entityInfoPage.page.locator('text=Title of Signatory').locator('..').locator('input').first();
+      const locator = entityInfoPage.page.getByLabel(/Title of Signatory/i);
 
       for (const title of commonTitles) {
         await locator.clear();
@@ -771,13 +765,13 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     test('TC-FV-170: Yes can be selected for Disregarded Entity @unit', async ({ entityInfoPage }) => {
       await entityInfoPage.setDisregardedEntity(true);
       await entityInfoPage.page.waitForTimeout(500);
-      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+      await expect(entityInfoPage.page.getByText('Entity Information')).toBeVisible();
     });
 
     test('TC-FV-171: No can be selected for Disregarded Entity @unit', async ({ entityInfoPage }) => {
       await entityInfoPage.setDisregardedEntity(false);
       await entityInfoPage.page.waitForTimeout(500);
-      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+      await expect(entityInfoPage.page.getByText('Entity Information')).toBeVisible();
     });
 
     test('TC-FV-172: Toggle Yes→No→Yes for Disregarded Entity @unit', async ({ entityInfoPage }) => {
@@ -786,7 +780,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       await entityInfoPage.setDisregardedEntity(false);
       await entityInfoPage.page.waitForTimeout(500);
       await entityInfoPage.setDisregardedEntity(true);
-      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+      await expect(entityInfoPage.page.getByText('Entity Information')).toBeVisible();
     });
 
     test('TC-FV-173: Disregarded Entity = Yes with LLC entity type @unit @conditional', async ({ entityInfoPage }) => {
@@ -794,7 +788,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       await entityInfoPage.setForeignPartners(false);
       await entityInfoPage.setDisregardedEntity(true);
       await entityInfoPage.page.waitForTimeout(500);
-      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+      await expect(entityInfoPage.page.getByText('Entity Information')).toBeVisible();
     });
   });
 
@@ -807,13 +801,13 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     });
 
     test('TC-FV-180: beneficiary field is visible after selecting Trust/Estate @unit @conditional', async ({ entityInfoPage }) => {
-      const beneficiaryInput = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
+      const beneficiaryInput = entityInfoPage.page.getByLabel(/Beneficiary/i);
       await expect(beneficiaryInput, 'Beneficiary field should be visible for Trust/Estate entity type').toBeVisible();
     });
 
     test('TC-FV-181: valid beneficiary names are accepted @unit @fieldtype-name', async ({ entityInfoPage }) => {
       const { valid } = getTypeCases('entity_beneficiary');
-      const locator = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
+      const locator = entityInfoPage.page.getByLabel(/Beneficiary/i);
 
       for (const tc of valid) {
         await locator.clear();
@@ -827,7 +821,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
     test('TC-FV-182: beneficiary field is hidden for non-Trust entity types @unit @conditional', async ({ entityInfoPage }) => {
       await entityInfoPage.selectEntityType('C Corporation');
       await entityInfoPage.page.waitForLoadState('networkidle');
-      const beneficiaryInput = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
+      const beneficiaryInput = entityInfoPage.page.getByLabel(/Beneficiary/i);
       await expect(beneficiaryInput, 'Beneficiary field should be hidden for C Corporation').toBeHidden();
     });
 
@@ -835,12 +829,12 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
       await entityInfoPage.selectEntityType('Partnership');
       await entityInfoPage.page.waitForLoadState('networkidle');
       await entityInfoPage.setForeignPartners(false);
-      const beneficiaryInputPartnership = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
+      const beneficiaryInputPartnership = entityInfoPage.page.getByLabel(/Beneficiary/i);
       await expect(beneficiaryInputPartnership).toBeHidden();
 
       await entityInfoPage.selectEntityType('Trust/Estate');
       await entityInfoPage.page.waitForLoadState('networkidle');
-      const beneficiaryInputTrust = entityInfoPage.page.locator('text=Beneficiary').locator('..').locator('input').first();
+      const beneficiaryInputTrust = entityInfoPage.page.getByLabel(/Beneficiary/i);
       await expect(beneficiaryInputTrust).toBeVisible();
     });
   });
@@ -949,7 +943,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
         const current = await einInput.inputValue();
         expect(current.length, `TC ${tc.id} (${tc.label}): EIN "${tc.value}" should be stored`).toBeGreaterThan(0);
       }
-      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+      await expect(entityInfoPage.page.getByText('Entity Information')).toBeVisible();
     });
 
     test('TC-FV-121: EIN vs SSN toggle switches visible input @unit @fieldtype-ein', async ({ entityInfoPage }) => {
@@ -963,7 +957,7 @@ test.describe('ENTITY — EntityInfoPage @entity', () => {
 
       await entityInfoPage.selectTaxIdType('EIN');
       await expect(einInput).toBeVisible();
-      await expect(entityInfoPage.page.locator('text=Entity Information').first()).toBeVisible();
+      await expect(entityInfoPage.page.getByText('Entity Information')).toBeVisible();
     });
 
     test('TC-FV-122: invalid EIN formats trigger validation @unit @fieldtype-ein', async ({ entityInfoPage }) => {
@@ -1078,7 +1072,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
 
     test('TC-FV-350: valid advisor first names accepted @unit @fieldtype-name', async ({ primaryContactPage }) => {
       const { valid } = getTypeCases('advisor_first_name');
-      const locator = primaryContactPage.page.locator('input[placeholder*="John"]').first();
+      const locator = primaryContactPage.page.getByPlaceholder(/John/i);
 
       for (const tc of valid) {
         await locator.clear();
@@ -1090,7 +1084,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
     });
 
     test('TC-FV-351: advisor first name is optional — empty does not block navigation @unit', async ({ primaryContactPage, eligibilityPage }) => {
-      const locator = primaryContactPage.page.locator('input[placeholder*="John"]').first();
+      const locator = primaryContactPage.page.getByPlaceholder(/John/i);
       await locator.clear();
       await primaryContactPage.clickNext();
       await expect(
@@ -1110,7 +1104,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
 
     test('TC-FV-360: valid advisor last names accepted @unit @fieldtype-name', async ({ primaryContactPage }) => {
       const { valid } = getTypeCases('advisor_last_name');
-      const locator = primaryContactPage.page.locator('input[placeholder*="Smith"]').first();
+      const locator = primaryContactPage.page.getByPlaceholder(/Smith/i);
 
       for (const tc of valid) {
         await locator.clear();
@@ -1137,7 +1131,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
         "O'Brien Wealth Mgmt",
         'Global Capital Partners',
       ];
-      const locator = primaryContactPage.page.locator('input[placeholder*="ABC Asset"]').first();
+      const locator = primaryContactPage.page.getByPlaceholder(/ABC Asset/i);
 
       for (const name of companyNames) {
         await locator.clear();
@@ -1149,7 +1143,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
     });
 
     test('TC-FV-371: observe — XSS in company name @unit @fieldtype-name', async ({ primaryContactPage }) => {
-      const locator = primaryContactPage.page.locator('input[placeholder*="ABC Asset"]').first();
+      const locator = primaryContactPage.page.getByPlaceholder(/ABC Asset/i);
       await locator.fill('<script>alert(1)</script>');
       await locator.press('Tab');
       await primaryContactPage.page.waitForTimeout(500);
@@ -1168,7 +1162,7 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
 
     test('TC-FV-380: valid advisor titles accepted @unit @fieldtype-text_general', async ({ primaryContactPage }) => {
       const titles = ['Financial Advisor', 'Attorney', 'CPA', 'Registered Investment Advisor'];
-      const locator = primaryContactPage.page.locator('input[placeholder*="attorney"]').first();
+      const locator = primaryContactPage.page.getByPlaceholder(/attorney/i);
 
       for (const title of titles) {
         await locator.clear();
@@ -1203,9 +1197,9 @@ test.describe('ADVISOR — PrimaryContactPage @shared', () => {
     });
 
     test('TC-FV-391: advisor phone is optional — empty does not block navigation @unit', async ({ primaryContactPage, eligibilityPage }) => {
-      await primaryContactPage.page.locator('input[placeholder*="John"]').first().fill('Test');
-      await primaryContactPage.page.locator('input[placeholder*="Smith"]').first().fill('Advisor');
-      await primaryContactPage.page.locator('input[placeholder*="johnsmith@email"]').first().fill('test@example.com');
+      await primaryContactPage.page.getByPlaceholder(/John/i).fill('Test');
+      await primaryContactPage.page.getByPlaceholder(/Smith/i).fill('Advisor');
+      await primaryContactPage.page.getByPlaceholder(/johnsmith@email/i).fill('test@example.com');
       await primaryContactPage.clickNext();
       await expect(
         eligibilityPage.page.locator('text=Investor Eligibility'),

@@ -79,15 +79,15 @@ test.describe('Primary Contact — Individual Pathway @smoke @individual', () =>
 
     // All advisor detail fields should be hidden when consent = No
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="John"]').first(),
+      primaryContactPage.page.getByPlaceholder(/John/i),
       'Advisor first name should be hidden when consent = No'
     ).toBeHidden();
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="Smith"]').first(),
+      primaryContactPage.page.getByPlaceholder(/Smith/i),
       'Advisor last name should be hidden when consent = No'
     ).toBeHidden();
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="johnsmith@email"]').first(),
+      primaryContactPage.page.getByPlaceholder(/johnsmith@email/i),
       'Advisor email should be hidden when consent = No'
     ).toBeHidden();
   });
@@ -110,23 +110,23 @@ test.describe('Primary Contact — Individual Pathway @smoke @individual', () =>
 
     // All 6 advisor fields should now be visible
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="John"]').first(),
+      primaryContactPage.page.getByPlaceholder(/John/i),
       'Advisor first name should appear when consent = Yes'
     ).toBeVisible();
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="Smith"]').first(),
+      primaryContactPage.page.getByPlaceholder(/Smith/i),
       'Advisor last name should appear when consent = Yes'
     ).toBeVisible();
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="ABC Asset"]').first(),
+      primaryContactPage.page.getByPlaceholder(/ABC Asset/i),
       'Advisor company should appear when consent = Yes'
     ).toBeVisible();
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="attorney"]').first(),
+      primaryContactPage.page.getByPlaceholder(/attorney/i),
       'Advisor title/relationship should appear when consent = Yes'
     ).toBeVisible();
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="johnsmith@email"]').first(),
+      primaryContactPage.page.getByPlaceholder(/johnsmith@email/i),
       'Advisor email should appear when consent = Yes'
     ).toBeVisible();
   });
@@ -150,19 +150,19 @@ test.describe('Primary Contact — Individual Pathway @smoke @individual', () =>
 
     // Verify each field stored the value
     expect(
-      await primaryContactPage.page.locator('input[placeholder*="John"]').first().inputValue(),
+      await primaryContactPage.page.getByPlaceholder(/John/i).inputValue(),
       'First name should be stored'
     ).toBe(advisorData.firstName);
     expect(
-      await primaryContactPage.page.locator('input[placeholder*="Smith"]').first().inputValue(),
+      await primaryContactPage.page.getByPlaceholder(/Smith/i).inputValue(),
       'Last name should be stored'
     ).toBe(advisorData.lastName);
     expect(
-      await primaryContactPage.page.locator('input[placeholder*="ABC Asset"]').first().inputValue(),
+      await primaryContactPage.page.getByPlaceholder(/ABC Asset/i).inputValue(),
       'Company should be stored'
     ).toBe(advisorData.company);
     expect(
-      await primaryContactPage.page.locator('input[placeholder*="johnsmith@email"]').first().inputValue(),
+      await primaryContactPage.page.getByPlaceholder(/johnsmith@email/i).inputValue(),
       'Email should be stored'
     ).toBe(advisorData.email);
   });
@@ -259,27 +259,27 @@ test.describe('Primary Contact — Individual Pathway @smoke @individual', () =>
     // Step 1: Yes → fields appear
     await primaryContactPage.setAdvisorConsent(true);
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="John"]').first()
+      primaryContactPage.page.getByPlaceholder(/John/i)
     ).toBeVisible();
 
     // Step 2: Fill advisor name so we can test data persistence
-    await primaryContactPage.page.locator('input[placeholder*="John"]').first().fill('Test Advisor');
+    await primaryContactPage.page.getByPlaceholder(/John/i).fill('Test Advisor');
 
     // Step 3: No → fields hidden
     await primaryContactPage.setAdvisorConsent(false);
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="John"]').first()
+      primaryContactPage.page.getByPlaceholder(/John/i)
     ).toBeHidden();
 
     // Step 4: Yes again → fields reappear
     await primaryContactPage.setAdvisorConsent(true);
     await expect(
-      primaryContactPage.page.locator('input[placeholder*="John"]').first()
+      primaryContactPage.page.getByPlaceholder(/John/i)
     ).toBeVisible();
 
     // Step 5: Document whether data persisted after toggle
     const valueAfterToggle = await primaryContactPage.page
-      .locator('input[placeholder*="John"]').first().inputValue();
+      .getByPlaceholder(/John/i).inputValue();
     console.log(
       `[OBSERVE] TC-036: Advisor name after Yes→No→Yes toggle: "${valueAfterToggle}" ` +
       `(data ${valueAfterToggle ? 'PERSISTED' : 'was CLEARED'})`
@@ -366,12 +366,11 @@ test.describe('advisor_email — Email Validation @unit @fieldtype-email @shared
       'user+tag@example.com',
     ];
 
-    const emailInput = primaryContactPage.page.locator('input[placeholder*="johnsmith@email"]').first();
+    const emailInput = primaryContactPage.page.getByPlaceholder(/johnsmith@email/i);
     for (const email of validEmails) {
       await emailInput.clear();
       await emailInput.fill(email);
       await emailInput.press('Tab');
-      await primaryContactPage.page.waitForTimeout(300);
       const stored = await emailInput.inputValue();
       expect(stored, `Email "${email}" should be accepted`).toBe(email);
     }
@@ -381,7 +380,7 @@ test.describe('advisor_email — Email Validation @unit @fieldtype-email @shared
     await primaryContactPage.verifyPage();
     await primaryContactPage.setAdvisorConsent(true);
 
-    const emailInput = primaryContactPage.page.locator('input[placeholder*="johnsmith@email"]').first();
+    const emailInput = primaryContactPage.page.getByPlaceholder(/johnsmith@email/i);
 
     const invalidEmails = [
       { value: 'notanemail', label: 'no @ sign' },
@@ -393,7 +392,6 @@ test.describe('advisor_email — Email Validation @unit @fieldtype-email @shared
       await emailInput.clear();
       await emailInput.fill(value);
       await emailInput.press('Tab');
-      await primaryContactPage.page.waitForTimeout(500);
 
       // Check for error or try to advance
       let errorVisible = false;

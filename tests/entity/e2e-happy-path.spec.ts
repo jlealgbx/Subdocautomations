@@ -183,7 +183,7 @@ test.describe('Entity E2E Happy Path @e2e @entity', () => {
 
     // Verify beneficiary field was filled (conditional on Trust/Estate)
     const beneficiaryInput = entityInfoPage.page
-      .locator('text=Beneficiary').locator('..').locator('input').first();
+      .getByLabel(/Beneficiary/i);
     await expect(beneficiaryInput).toBeVisible();
     const beneficiaryValue = await beneficiaryInput.inputValue();
     expect(beneficiaryValue, 'Beneficiary name should be filled').toBe(data.beneficiaryName);
@@ -289,17 +289,17 @@ test.describe('Entity Pathway — Sidebar Navigation @smoke @entity', () => {
     // Start as Individual
     await investmentTypePage.selectPathway('Individual');
     await expect(
-      investmentTypePage.page.locator('a:has-text("Investor Information")').first()
+      investmentTypePage.page.getByRole('link', { name: 'Investor Information' })
     ).toBeVisible();
 
     // Switch to Entity — sidebar should update
     await investmentTypePage.selectPathway('Entity');
     await expect(
-      investmentTypePage.page.locator('a:has-text("Entity Information")').first(),
+      investmentTypePage.page.getByRole('link', { name: 'Entity Information' }),
       'Sidebar should show Entity Information after switching to Entity pathway'
     ).toBeVisible();
     await expect(
-      investmentTypePage.page.locator('a:has-text("Investor Information")').first(),
+      investmentTypePage.page.getByRole('link', { name: 'Investor Information' }),
       'Investor Information should no longer be visible in Entity pathway'
     ).toBeHidden();
   });
