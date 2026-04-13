@@ -187,10 +187,15 @@ export class EntityInfoPage extends BasePage {
     await this.phoneInput.fill(phone);
   }
 
+  async selectState(state: string): Promise<void> {
+    await this.stateDropdown.selectOption({ label: state });
+    await this.page.waitForLoadState('networkidle');
+  }
+
   async fillAddress(data: { address: string; city: string; state: string; zip: string }): Promise<void> {
     await this.addressInput.fill(data.address);
     await this.cityInput.fill(data.city);
-    await this.stateDropdown.selectOption(data.state);
+    await this.selectState(data.state);
     await this.zipInput.fill(data.zip);
   }
 
